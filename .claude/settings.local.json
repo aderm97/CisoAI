@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(time npm run build)",
+      "Bash(curl:*)",
+      "Bash(for path in /admin /backup /config /database /db /test /phpinfo.php /.git/config)",
+      "Bash(do echo -n \"Testing $path: \")",
+      "Bash(done)",
+      "Bash(httpx:*)",
+      "Bash(for i in 1 2 3)",
+      "Bash(do echo \"=== Session $i ===\")"
+    ]
+  }
+}

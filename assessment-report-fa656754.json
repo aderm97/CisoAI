@@ -1,0 +1,234 @@
+{
+  "sessionId": "fa656754-4199-4489-9d8b-32ce9aaa5ebe",
+  "target": "http://testphp.vulnweb.com/",
+  "timestamp": "2025-12-16T23:46:34.716Z",
+  "summary": {
+    "duration": 153397,
+    "phasesCompleted": 8,
+    "tasksCompleted": 42,
+    "tasksSkipped": 0
+  },
+  "findings": [
+    {
+      "severity": "high",
+      "title": "Outdated PHP Version with Known Vulnerabilities",
+      "description": "The server is running PHP 5.6.40, which reached end-of-life in December 2018 and contains numerous known security vulnerabilities.",
+      "evidence": "x-powered-by: PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1",
+      "remediation": "Upgrade to a supported PHP version (8.1+ recommended). PHP 5.6 has been unsupported for over 6 years and contains critical security flaws.",
+      "id": "923f4a4d-4c02-4539-af77-62aa1f928d2f",
+      "phase": "External Reconnaissance & Information Gathering",
+      "task": "Certificate Analysis"
+    },
+    {
+      "severity": "medium",
+      "title": "Outdated Nginx Version",
+      "description": "The server is running nginx/1.19.0, which is an older version that may contain security vulnerabilities.",
+      "evidence": "server: nginx/1.19.0",
+      "remediation": "Update nginx to the latest stable version (1.24+ recommended) to ensure all security patches are applied.",
+      "id": "3d46a14d-dfa6-4619-b468-11ac9ad6890e",
+      "phase": "External Reconnaissance & Information Gathering",
+      "task": "Certificate Analysis"
+    },
+    {
+      "severity": "medium",
+      "title": "Server Version Information Disclosure",
+      "description": "The server is exposing detailed version information in HTTP headers, which can aid attackers in identifying specific vulnerabilities.",
+      "evidence": "server: nginx/1.19.0, x-powered-by: PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1",
+      "remediation": "Configure the server to hide version information by setting 'server_tokens off' in nginx and 'expose_php = Off' in PHP configuration.",
+      "id": "7479b0df-7fa2-4949-aa8c-05858b281558",
+      "phase": "External Reconnaissance & Information Gathering",
+      "task": "Certificate Analysis"
+    },
+    {
+      "severity": "low",
+      "title": "Mixed Content Risk",
+      "description": "The page contains both HTTP and HTTPS links, which could lead to mixed content warnings or security issues.",
+      "evidence": "http://www.acunetix.com and https://www.acunetix.com links present in the same page",
+      "remediation": "Ensure all external links use HTTPS to maintain security consistency and avoid mixed content issues.",
+      "id": "73df3e7e-e512-43de-a78e-b9c84a9733ea",
+      "phase": "External Reconnaissance & Information Gathering",
+      "task": "Certificate Analysis"
+    },
+    {
+      "severity": "medium",
+      "title": "Admin Directory Accessible",
+      "description": "An administrative directory '/admin' was discovered and is accessible (HTTP 200 response). This could potentially expose administrative functionality or sensitive information to unauthorized users.",
+      "evidence": "/admin (200)",
+      "remediation": "Implement proper access controls on the /admin directory. Consider IP whitelisting, strong authentication requirements, or moving admin functionality to a non-obvious path. Ensure the directory requires proper authentication before allowing access.",
+      "id": "2964f339-4c62-4937-8b2f-f20678527f8e",
+      "phase": "Web Application Discovery & Mapping",
+      "task": "Directory and File Discovery"
+    },
+    {
+      "severity": "medium",
+      "title": "Outdated PHP Version Disclosed",
+      "description": "The server is running an outdated PHP version 5.6.40 which has known security vulnerabilities and is no longer supported.",
+      "evidence": "x-powered-by: PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1",
+      "remediation": "Upgrade to a supported PHP version (8.0 or later) and remove or configure the X-Powered-By header to not disclose version information.",
+      "id": "5d066d42-61ad-4ee6-b3d1-992085afbd7d",
+      "phase": "Web Application Discovery & Mapping",
+      "task": "Robots.txt and Sitemap Analysis"
+    },
+    {
+      "severity": "medium",
+      "title": "Outdated Nginx Version Disclosed",
+      "description": "The server is running Nginx version 1.19.0 which may contain security vulnerabilities.",
+      "evidence": "server: nginx/1.19.0",
+      "remediation": "Upgrade to the latest stable version of Nginx and configure the server to not disclose version information in HTTP headers.",
+      "id": "77193ec9-79e7-4034-a25e-fd4c929b9146",
+      "phase": "Web Application Discovery & Mapping",
+      "task": "Robots.txt and Sitemap Analysis"
+    },
+    {
+      "severity": "low",
+      "title": "Server Software Version Disclosure",
+      "description": "HTTP headers reveal specific versions of server software, providing attackers with information for targeted attacks.",
+      "evidence": "server: nginx/1.19.0, x-powered-by: PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1",
+      "remediation": "Configure web server and PHP to suppress version information in HTTP response headers. Use 'server_tokens off' in Nginx and 'expose_php = Off' in PHP configuration.",
+      "id": "f543eea8-089a-4fef-b390-f6b936857cc0",
+      "phase": "Web Application Discovery & Mapping",
+      "task": "Robots.txt and Sitemap Analysis"
+    },
+    {
+      "severity": "info",
+      "title": "Test/Demo Site Identified",
+      "description": "This appears to be a test site for Acunetix Web Vulnerability Scanner, which may intentionally contain vulnerabilities for testing purposes.",
+      "evidence": "TEST and Demonstration site for Acunetix Web Vulnerability Scanner",
+      "remediation": "Ensure this test site is not accessible from production networks and is properly isolated for security testing purposes only.",
+      "id": "b70c3812-153b-4664-a1fd-eccd20b89759",
+      "phase": "Web Application Discovery & Mapping",
+      "task": "Robots.txt and Sitemap Analysis"
+    },
+    {
+      "severity": "high",
+      "title": "Outdated PHP Version Detected",
+      "description": "The web server is running PHP version 5.6.40, which is severely outdated and no longer receives security updates. PHP 5.6 reached end-of-life in December 2018.",
+      "evidence": "x-powered-by: PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1",
+      "remediation": "Upgrade to a supported PHP version (8.1 or later). Update all code to be compatible with the newer PHP version and test thoroughly before deployment.",
+      "id": "83a0dc95-ac58-4288-a765-0749ec5ecb07",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Nikto Web Server Scan"
+    },
+    {
+      "severity": "medium",
+      "title": "Outdated Nginx Version",
+      "description": "The web server is running nginx version 1.19.0, which is outdated and may contain known security vulnerabilities.",
+      "evidence": "server: nginx/1.19.0",
+      "remediation": "Update nginx to the latest stable version. Review nginx configuration for security best practices and apply security patches.",
+      "id": "f13c68fc-f7ac-4c24-b804-ba283c0870f4",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Nikto Web Server Scan"
+    },
+    {
+      "severity": "medium",
+      "title": "Server Version Information Disclosure",
+      "description": "The web server is disclosing detailed version information in HTTP headers, which can help attackers identify specific vulnerabilities to target.",
+      "evidence": "server: nginx/1.19.0, x-powered-by: PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1",
+      "remediation": "Configure the web server to hide version information by setting 'server_tokens off' in nginx configuration and disabling 'expose_php' in PHP configuration.",
+      "id": "9f1d7994-372a-4bab-b5d5-b4bda710e153",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Nikto Web Server Scan"
+    },
+    {
+      "severity": "low",
+      "title": "Acunetix Test Site Detected",
+      "description": "This appears to be an Acunetix Web Vulnerability Scanner test site, which is intentionally vulnerable and should not be exposed in production environments.",
+      "evidence": "TEST and Demonstration site for Acunetix Web Vulnerability Scanner",
+      "remediation": "If this is a production environment, remove this test site immediately. If this is a testing environment, ensure it is properly isolated and not accessible from public networks.",
+      "id": "9a51a212-843d-4b68-9a6b-5581a94c6c2c",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Nikto Web Server Scan"
+    },
+    {
+      "severity": "info",
+      "title": "Dreamweaver Template Comments",
+      "description": "The HTML source contains Dreamweaver template comments that reveal information about the development environment and file structure.",
+      "evidence": "<!-- InstanceBegin template=\"/Templates/main_dynamic_template.dwt.php\" codeOutsideHTMLIsLocked=\"false\" -->",
+      "remediation": "Remove or minimize HTML comments in production code to reduce information disclosure. Consider using a build process that strips development comments.",
+      "id": "5fdae742-29c0-4a2e-99bc-e4b436a21514",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Nikto Web Server Scan"
+    },
+    {
+      "severity": "high",
+      "title": "Missing Content Security Policy (CSP) Header",
+      "description": "The response lacks a Content-Security-Policy header, which helps prevent XSS attacks by controlling resource loading.",
+      "evidence": "No 'content-security-policy' header found in response headers",
+      "remediation": "Implement a Content-Security-Policy header with appropriate directives to restrict resource loading and prevent XSS attacks.",
+      "id": "4a1c1654-c04e-4ed0-aaea-c56f9edf5124",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    },
+    {
+      "severity": "high",
+      "title": "Missing X-Frame-Options Header",
+      "description": "The response lacks an X-Frame-Options header, making the site vulnerable to clickjacking attacks.",
+      "evidence": "No 'x-frame-options' header found in response headers",
+      "remediation": "Add X-Frame-Options header with value 'DENY' or 'SAMEORIGIN' to prevent the page from being embedded in frames.",
+      "id": "f8c2da70-7026-4b6f-b3d4-f0ca056e4d07",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    },
+    {
+      "severity": "medium",
+      "title": "Missing X-Content-Type-Options Header",
+      "description": "The response lacks an X-Content-Type-Options header, which could allow MIME type sniffing attacks.",
+      "evidence": "No 'x-content-type-options' header found in response headers",
+      "remediation": "Add X-Content-Type-Options header with value 'nosniff' to prevent browsers from MIME-sniffing responses.",
+      "id": "8eecb254-30f0-4f43-8c65-910484ec702e",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    },
+    {
+      "severity": "medium",
+      "title": "Missing Strict-Transport-Security Header",
+      "description": "The response lacks an HTTP Strict Transport Security (HSTS) header, which could allow protocol downgrade attacks.",
+      "evidence": "No 'strict-transport-security' header found in response headers",
+      "remediation": "Implement HSTS header with appropriate max-age directive to enforce HTTPS connections.",
+      "id": "52d39abe-02da-4d85-9c16-26894c7ec434",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    },
+    {
+      "severity": "medium",
+      "title": "Missing Referrer-Policy Header",
+      "description": "The response lacks a Referrer-Policy header, which could lead to information leakage through referrer headers.",
+      "evidence": "No 'referrer-policy' header found in response headers",
+      "remediation": "Add Referrer-Policy header with appropriate value like 'strict-origin-when-cross-origin' to control referrer information.",
+      "id": "2ec26bfe-b230-405a-a0a4-93b6f448d45a",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    },
+    {
+      "severity": "low",
+      "title": "Server Version Information Disclosure",
+      "description": "The server header reveals specific version information that could aid attackers in identifying vulnerabilities.",
+      "evidence": "\"server\": \"nginx/1.19.0\"",
+      "remediation": "Configure the web server to hide version information or use a generic server header value.",
+      "id": "1ff9128d-3dbc-422c-84d7-8dc15bd18163",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    },
+    {
+      "severity": "low",
+      "title": "PHP Version Information Disclosure",
+      "description": "The X-Powered-By header reveals specific PHP version information that could aid attackers.",
+      "evidence": "\"x-powered-by\": \"PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1\"",
+      "remediation": "Disable the X-Powered-By header by setting 'expose_php = Off' in php.ini or remove it via web server configuration.",
+      "id": "65cebcc2-0085-4893-b070-bad72cd88422",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    },
+    {
+      "severity": "info",
+      "title": "Outdated PHP Version",
+      "description": "The application is running PHP 5.6.40, which is an end-of-life version with known security vulnerabilities.",
+      "evidence": "\"x-powered-by\": \"PHP/5.6.40-38+ubuntu20.04.1+deb.sury.org+1\"",
+      "remediation": "Upgrade to a supported PHP version (8.0 or later) to ensure security patches and support.",
+      "id": "4b2677e1-cc19-4e9e-8f59-99de0ea33ad8",
+      "phase": "Automated Vulnerability Scanning",
+      "task": "Security Headers Analysis"
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,48 @@
+{
+  "name": "cisoai",
+  "version": "0.1.0",
+  "description": "AI-First Security Operations Platform",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "cisoai": "./dist/cisoai.js"
+  },
+  "scripts": {
+    "cisoai": "tsx cisoai.ts",
+    "build": "tsc",
+    "dev": "tsx watch core-index.ts",
+    "test:skills": "tsx test-skills.ts",
+    "test:integration": "tsx test-integration.ts",
+    "test:findings": "tsx test-findings.ts",
+    "test:e2e": "tsx test-e2e.ts",
+    "test:live": "tsx test-live.ts",
+    "server": "tsx server.ts",
+    "execute": "tsx execute-assessment.ts",
+    "test": "tsx test-skills.ts && tsx test-integration.ts && tsx test-findings.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.0",
+    "@hono/node-server": "^1.19.7",
+    "dotenv": "^17.2.3",
+    "hono": "^4.7.0",
+    "yaml": "^2.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "security",
+    "ai",
+    "cisoai",
+    "penetration-testing",
+    "vulnerability-assessment"
+  ],
+  "author": "TYGR Security",
+  "license": "MIT"
+}
