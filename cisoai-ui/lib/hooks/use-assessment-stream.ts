@@ -6,11 +6,11 @@
 
 import { useEffect, useRef, useCallback } from "react";
 import { useAssessmentStore } from "@/lib/stores/assessment-store";
-import { apiClient } from "@/lib/api/client";
 
 interface UseAssessmentStreamOptions {
     onComplete?: () => void;
     onError?: (error: string) => void;
+    scanIntensity?: 'stealth' | 'balanced' | 'aggressive' | 'extreme';
 }
 
 export function useAssessmentStream(
@@ -38,7 +38,15 @@ export function useAssessmentStream(
         handleTaskCompleted,
         handleFindingDiscovered,
         handleApprovalRequired,
+        handleFeedItem,
+        handleConsoleLog,
+        handleInitAck,
         handleAssessmentCompleted,
+        handleHeartbeat,
+        handleSubproblemStarted,
+        handleSubproblemCompleted,
+        handleProcessingUpdate,
+        setLastHeartbeat,
         addLog,
         reset,
     } = store;
@@ -46,13 +54,20 @@ export function useAssessmentStream(
     // Connect to SSE stream
     const connect = useCallback(() => {
         if (!planId) return;
+
+        // Reset state before connecting to prevent finding accumulation on re-sync
+        reset();
         if (eventSourceRef.current) {
             eventSourceRef.current.close();
         }
 
-        const eventSource = new EventSource(
-            `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/api/assessment/execute/${planId}`
-        );
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+        const url = new URL(`${baseUrl}/api/assessment/execute/${planId}`);
+        if (options.scanIntensity) {
+            url.searchParams.append('intensity', options.scanIntensity);
+        }
+
+        const eventSource = new EventSource(url.toString());
 
         eventSource.onopen = () => {
             setConnected(true);
@@ -69,8 +84,33 @@ export function useAssessmentStream(
         };
 
         // Event handlers
+        // Immediate acknowledgment handler
+        eventSource.addEventListener("init:ack", (e) => {
+            const data = JSON.parse(e.data);
+            handleInitAck(data);
+        });
+
         eventSource.addEventListener("assessment:started", (e) => {
             addLog("info", "Assessment execution started");
+        });
+
+        // Heartbeat handler to track connection health
+        eventSource.addEventListener("heartbeat", (e) => {
+            handleHeartbeat(JSON.parse(e.data));
+        });
+
+        // Sub-problem decomposition handlers
+        eventSource.addEventListener("subproblem:started", (e) => {
+            handleSubproblemStarted(JSON.parse(e.data));
+        });
+
+        eventSource.addEventListener("subproblem:completed", (e) => {
+            handleSubproblemCompleted(JSON.parse(e.data));
+        });
+
+        // Processing update handler for real-time status
+        eventSource.addEventListener("processing:update", (e) => {
+            handleProcessingUpdate(JSON.parse(e.data));
         });
 
         eventSource.addEventListener("phase:started", (e) => {
@@ -98,6 +138,16 @@ export function useAssessmentStream(
             handleFindingDiscovered(finding);
         });
 
+        eventSource.addEventListener("feed:item", (e) => {
+            const item = JSON.parse(e.data);
+            handleFeedItem(item);
+        });
+
+        eventSource.addEventListener("live:console", (e) => {
+            const log = JSON.parse(e.data);
+            handleConsoleLog(log);
+        });
+
         eventSource.addEventListener("approval:required", (e) => {
             const data = JSON.parse(e.data);
             handleApprovalRequired({
@@ -118,17 +168,24 @@ export function useAssessmentStream(
         });
 
         eventSource.addEventListener("error", (e: any) => {
-            const data = e.data ? JSON.parse(e.data) : { message: "Unknown error" };
-            setError(data.message);
-            addLog("error", data.message);
-            eventSource.close();
-            setConnected(false);
-            setExecuting(false);
-            options.onError?.(data.message);
+            // Named 'error' events usually have data. Generic SSE errors (like connection lost)
+            // also trigger this listener in some browsers, but without data.
+            // We only want to handle explicit error messages from our backend here.
+            if (e.data) {
+                try {
+                    const data = JSON.parse(e.data);
+                    setError(data.message || "Execution error");
+                    addLog("error", data.message || "Execution error");
+                } catch (err) {
+                    console.error("Failed to parse error event data:", e.data);
+                }
+            }
+            // Generic connection errors are already handled by eventSource.onerror
         });
 
         eventSourceRef.current = eventSource;
-    }, [planId, options]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [planId, options.scanIntensity]); // Only depend on planId and scanIntensity, not entire options object
 
     // Disconnect
     const disconnect = useCallback(() => {
@@ -138,7 +195,7 @@ export function useAssessmentStream(
         }
         setConnected(false);
         setExecuting(false);
-    }, []);
+    }, [setConnected, setExecuting]);
 
     // Cleanup on unmount
     useEffect(() => {
@@ -148,6 +205,34 @@ export function useAssessmentStream(
             }
         };
     }, []);
+
+    // Pause assessment
+    const pause = useCallback(async () => {
+        if (!planId) return;
+        try {
+            await fetch(
+                `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/api/assessment/${planId}/pause`,
+                { method: "POST" }
+            );
+            addLog("info", "Pause command sent to agent");
+        } catch (error) {
+            addLog("error", `Failed to pause: ${error}`);
+        }
+    }, [planId, addLog]);
+
+    // Resume assessment
+    const resume = useCallback(async () => {
+        if (!planId) return;
+        try {
+            await fetch(
+                `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/api/assessment/${planId}/resume`,
+                { method: "POST" }
+            );
+            addLog("info", "Resume command sent to agent");
+        } catch (error) {
+            addLog("error", `Failed to resume: ${error}`);
+        }
+    }, [planId, addLog]);
 
     // Submit approval
     const submitApproval = useCallback(
@@ -184,7 +269,11 @@ export function useAssessmentStream(
         // Actions
         connect,
         disconnect,
+        pause,
+        resume,
         submitApproval,
         reset,
     };
 }
+
+

@@ -1,6 +1,6 @@
-# CisoAI Enterprise UI
+# TYGR Security Enterprise UI
 
-AI-First Security Operations Platform - Enterprise-grade frontend for security assessments, vulnerability management, and compliance tracking.
+TYGR Security is an AI-first security operations platform designed for autonomous vulnerability assessment and red-team orchestration.
 
 ## Features
 

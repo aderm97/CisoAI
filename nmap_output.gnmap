@@ -1,0 +1,4 @@
+# Nmap 7.93 scan initiated Fri Dec 26 16:35:48 2025 as: nmap -sV -oA nmap_output testphp.vulnweb.com
+Host: 44.228.249.3 (ec2-44-228-249-3.us-west-2.compute.amazonaws.com)	Status: Up
+Host: 44.228.249.3 (ec2-44-228-249-3.us-west-2.compute.amazonaws.com)	Ports: 80/open/tcp//http//nginx 1.19.0/	Ignored State: filtered (999)
+# Nmap done at Fri Dec 26 16:36:34 2025 -- 1 IP address (1 host up) scanned in 46.53 seconds

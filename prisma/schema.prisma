@@ -1,0 +1,91 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Organization {
+  id          String       @id @default(uuid())
+  name        String
+  assessments Assessment[]
+  users       User[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model User {
+  id             String       @id @default(uuid())
+  email          String       @unique
+  name           String?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  role           String       @default("ANALYST") // "ADMIN", "PRINCIPAL", "ANALYST"
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Assessment {
+  id             String       @id @default(uuid())
+  target         String
+  name           String
+  type           String       @default("VAPT")
+  status         String       @default("PENDING") // "PENDING", "ACTIVE", "COMPLETED", "FAILED"
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  findings       Finding[]
+  feedItems      FeedItem[]
+  plan           Json?        // Stores the generated plan structure
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Finding {
+  id           String     @id @default(uuid())
+  title        String
+  description  String
+  severity     String     @default("MEDIUM") // "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"
+  remediation  String?
+  evidence     Json?      // Stores terminal output or tool evidence
+  attachments  Attachment[]
+  assessment   Assessment @relation(fields: [assessmentId], references: [id])
+  assessmentId String
+  status       String     @default("OPEN") // "OPEN", "TRIAGED", "REMEDIATED", "FALSE_POSITIVE", "ACCEPTED_RISK"
+  triageNote   String?    @db.Text
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([severity])
+  @@index([status])
+}
+
+model Attachment {
+  id        String   @id @default(uuid())
+  url       String
+  type      String   // "IMAGE", "PDF", "TEXT", "LINK"
+  finding   Finding  @relation(fields: [findingId], references: [id])
+  findingId String
+  createdAt DateTime @default(now())
+}
+
+model FeedItem {
+  id           String     @id @default(uuid())
+  type         String     // "DISCOVERY", "INTELLIGENCE", "REMEDIATION", "SCAN"
+  title        String
+  description  String
+  department   String?    // "Surface Analysis", "Threat Intel", "AppSec"
+  impact       String     @default("MEDIUM")
+  assessment   Assessment @relation(fields: [assessmentId], references: [id])
+  assessmentId String
+  metadata     Json?      // Extra context like which tool triggered it
+  createdAt    DateTime   @default(now())
+
+  @@index([type])
+}

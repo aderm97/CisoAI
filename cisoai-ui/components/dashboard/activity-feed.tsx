@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, CheckCircle, FileSearch, Shield } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const activities = [
   {
@@ -47,28 +48,27 @@ const activities = [
 
 export function ActivityFeed() {
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <div className="border-b border-border p-6">
-        <h2 className="text-heading-3 text-foreground">Recent Activity</h2>
-        <p className="text-sm text-muted-foreground">
-          Real-time updates from all assessments
+    <div className="flex flex-col h-full glass rounded-2xl overflow-hidden shadow-2xl">
+      <div className="p-6 border-b border-border/50 flex flex-col bg-muted/10">
+        <h2 className="text-sm font-bold text-foreground leading-none uppercase tracking-widest">Recent Activity</h2>
+        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter mt-1">
+          Live Operational Intelligence
         </p>
       </div>
 
-      <div className="divide-y divide-border">
+      <div className="flex-1 overflow-y-auto scrollbar-hidden divide-y divide-border/30">
         {activities.map((activity) => (
-          <div key={activity.id} className="flex gap-4 p-6">
-            <div className={`rounded-lg p-2 ${activity.bgColor}`}>
-              <activity.icon className={`h-5 w-5 ${activity.color}`} />
+          <div key={activity.id} className="flex gap-4 p-5 hover:bg-muted/5 transition-colors group">
+            <div className={cn("rounded-xl p-2.5 h-10 w-10 flex items-center justify-center shrink-0 shadow-inner", activity.bgColor)}>
+              <activity.icon className={cn("h-5 w-5", activity.color)} />
             </div>
-            <div className="flex-1">
-              <p className="font-medium text-foreground">{activity.message}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {activity.assessment}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {activity.timestamp}
-              </p>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-foreground truncate group-hover:text-primary transition-colors">{activity.message}</p>
+              <div className="flex items-center gap-3 mt-1">
+                <span className="text-[10px] text-muted-foreground uppercase font-black">{activity.assessment.split(' - ')[0]}</span>
+                <span className="h-1 w-1 rounded-full bg-border" />
+                <span className="text-[10px] text-muted-foreground/60 font-bold">{activity.timestamp}</span>
+              </div>
             </div>
           </div>
         ))}

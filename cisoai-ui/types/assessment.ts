@@ -79,6 +79,7 @@ export interface Finding {
   cwe?: string;
   cvss?: number;
   affectedAsset?: string;
+  attachments?: Array<{ url: string; type: "IMAGE" | "PDF" | "TEXT" | "LINK" }>;
   assessmentId?: string;
   createdAt?: string;
 }

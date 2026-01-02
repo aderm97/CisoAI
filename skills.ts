@@ -118,16 +118,23 @@ export namespace Skills {
    * Initialize and load all skills
    */
   export async function init(): Promise<void> {
-    // Priority 1: Environment variable path (for deployments)
+    console.log(`🚀 Initializing skills from: ${process.cwd()}`);
+
+    // Priority 1: Environment variable path
     if (process.env.CISOAI_SKILLS_PATH) {
       await loadFromDirectory(process.env.CISOAI_SKILLS_PATH);
     }
 
-    // Priority 2: Project-local skills (development)
+    // Priority 2: Project-local skills
     await loadFromDirectory(join(process.cwd(), ".cisoai", "skills"));
 
-    // Priority 3: Skills in cisoai-skills-complete directory (this project's actual location)
-    await loadFromDirectory(join(process.cwd(), "cisoai-skills-complete", "cisoai-dev-files", "skills"));
+    // Priority 3: Project-root skills directory
+    const projectRootSkills = join(process.cwd(), "cisoai-skills-complete", "cisoai-dev-files", "skills");
+    console.log(`📂 Checking project skills: ${projectRootSkills}`);
+    await loadFromDirectory(projectRootSkills);
+
+    // Also check for a flat structure
+    await loadFromDirectory(join(process.cwd(), "skills"));
 
     // Priority 4: User's global config directory
     const globalDir = join(
@@ -137,10 +144,11 @@ export namespace Skills {
     );
     await loadFromDirectory(globalDir);
 
-    // Priority 5: Load built-in skills (always loaded as fallback)
+    // Priority 5: Load built-in skills
     await loadBuiltinSkills();
 
-    console.log(`📚 Loaded ${registry.size} security skills (${registry.size - 11} custom + 11 builtin)`);
+    const customCount = Array.from(registry.values()).filter(s => s.source === "custom").length;
+    console.log(`📚 Loaded ${registry.size} security skills (${customCount} custom + ${registry.size - customCount} builtin)`);
   }
 
   async function loadFromDirectory(dir: string): Promise<void> {
@@ -242,12 +250,6 @@ export namespace Skills {
     return Array.from(ids).map((id) => registry.get(id)!).filter(Boolean);
   }
 
-  /**
-   * Select best skills for an assessment with context-aware filtering
-   * - Excludes code review if no source access
-   * - Dynamically adjusts skill count based on relevance (not fixed at 8)
-   * - Applies negative scoring for irrelevant skills
-   */
   export function selectForAssessment(
     context: AssessmentContext,
     maxSkills: number = 8
@@ -255,11 +257,10 @@ export namespace Skills {
     const targetCategories = ASSESSMENT_SKILL_MAP[context.type] ?? [];
     const selections: SkillSelection[] = [];
     const taskDescription = [
-      context.type, context.target, ...context.scope,
+      context.type, context.target, ...(context.scope || []),
       context.methodology ?? "", ...(context.compliance ?? []), ...(context.constraints ?? [])
     ].join(" ").toLowerCase();
 
-    // Context flags for smart filtering
     const hasSourceAccess = taskDescription.includes("source") ||
       taskDescription.includes("code access") ||
       taskDescription.includes("repository");
@@ -274,29 +275,21 @@ export namespace Skills {
       const skillName = skill.displayTitle.toLowerCase();
       const skillContent = skill.skillContent.toLowerCase();
 
-      // === NEGATIVE SCORING (exclusions) ===
-
-      // Exclude code review skills if no source access
       if ((skillName.includes("code review") || skillName.includes("source code") ||
         skill.category === "code-review") && !hasSourceAccess) {
-        continue; // Skip this skill entirely
+        continue;
       }
 
-      // Exclude internal network skills for external assessments
       if (skillName.includes("internal") && isExternal && !skillName.includes("recon")) {
         score -= 10;
         reasons.push("less relevant for external");
       }
 
-      // === POSITIVE SCORING ===
-
-      // Category match (highest priority)
       if (targetCategories.includes(skill.category)) {
         score += 20;
         reasons.push(`category: ${skill.category}`);
       }
 
-      // Tag matching
       const taskWords = taskDescription.split(/\s+/);
       for (const tag of skill.tags) {
         if (taskWords.some(w => w.includes(tag.toLowerCase()))) {
@@ -305,19 +298,16 @@ export namespace Skills {
         }
       }
 
-      // Web-specific bonuses
       if (isWebApp && (skillName.includes("web") || skill.category === "web-application")) {
         score += 10;
         reasons.push("web-focused");
       }
 
-      // API-specific bonuses
       if (hasAPI && (skillName.includes("api") || skillContent.includes("api security"))) {
         score += 15;
         reasons.push("api-focused");
       }
 
-      // Compliance matching
       if (context.compliance) {
         for (const framework of context.compliance) {
           if (skillContent.includes(framework.toLowerCase())) {
@@ -327,28 +317,18 @@ export namespace Skills {
         }
       }
 
-      // Only include if score is positive
       if (score > 0) {
         selections.push({ skill, score, reason: reasons.join(", ") || "relevance" });
       }
     }
 
-    // Dynamic skill count: use fewer skills if relevance is low
     const sorted = selections.sort((a, b) => b.score - a.score);
-
-    // Only include skills with significant relevance (score > 10)
     const highRelevance = sorted.filter(s => s.score >= 15);
     const mediumRelevance = sorted.filter(s => s.score >= 10 && s.score < 15);
 
-    // Take all high relevance + some medium relevance, up to max
-    const result = [...highRelevance, ...mediumRelevance].slice(0, maxSkills);
-
-    return result;
+    return [...highRelevance, ...mediumRelevance].slice(0, maxSkills);
   }
 
-  /**
-   * Build system prompt from selected skills with cache control markers
-   */
   export function buildCachedSystemPrompt(skills: Skill[], basePrompt?: string): {
     prompt: string;
     cacheBreakpoints: number[];
@@ -362,18 +342,20 @@ export namespace Skills {
     }
 
     if (skills.length > 0) {
-      sections.push("\n## Loaded Security Skills\n");
-
+      sections.push("\n<security_skills>");
       for (const skill of skills) {
-        sections.push(`### ${skill.displayTitle}\n`);
-        sections.push(skill.skillContent);
-        sections.push("");
+        sections.push(`  <skill id="${skill.id}" title="${skill.displayTitle}">`);
+        sections.push(`    <description>${skill.description}</description>`);
+        sections.push("    <methodology>");
+        sections.push(skill.skillContent.split("\n").map(line => `      ${line}`).join("\n"));
+        sections.push("    </methodology>");
+        sections.push("  </skill>");
 
-        // Add cache breakpoint after each major skill (up to 4 breakpoints)
         if (cacheBreakpoints.length < 4) {
           cacheBreakpoints.push(sections.join("\n").length);
         }
       }
+      sections.push("</security_skills>");
     }
 
     return {
@@ -395,10 +377,6 @@ export namespace Skills {
     };
     return mimeTypes[ext ?? ""] ?? "text/plain";
   }
-
-  // ===========================================================================
-  // Built-in Security Skills
-  // ===========================================================================
 
   async function loadBuiltinSkills(): Promise<void> {
     const builtins: Array<{
@@ -798,45 +776,27 @@ theHarvester -d target.com -l 500 -b all
 ### Infrastructure
 \`\`\`bash
 shodan search "hostname:target.com"
-shodan search "ssl.cert.subject.cn:target.com"
 \`\`\`
 
-### Data Sources
-- Certificate transparency
-- DNS records (MX, TXT, SPF)
-- WHOIS historical
-- Wayback Machine
-- GitHub repositories
-- LinkedIn profiles
-- Job postings`;
+### Tools: subfinder, amass, theHarvester, shodan, censys`;
 
-const REPORTING_SKILL = `## Security Report Generation
+const REPORTING_SKILL = `## Security Reporting
 
 ### Executive Summary
-- Assessment overview (type, period, scope)
-- Key findings by severity
-- Overall risk rating
-- Top 3 recommendations
+- High-level risk posture
+- Key themes and systematic issues
+- Business impact assessment
 
-### Finding Template
-\`\`\`
-Title: [Vulnerability Name]
-Severity: Critical/High/Medium/Low
-CVSS: X.X (Vector)
-CWE: CWE-XXX
+### Technical Findings
+- Description and technical impact
+- Proof of Concept (PoC)
+- Remediation guidance
+- CVSS 3.1 scoring
 
-Description: [Technical details]
-Affected: [Systems/URLs]
-Evidence: [Screenshots, requests]
-Impact: [Business/technical]
-Remediation: [Step-by-step fix]
-References: [CVE, vendor docs]
-\`\`\`
+### Methodology
+- Scope and constraints
+- Tools and techniques used
+- Limitations of assessment
 
-### Severity Ratings
-- **Critical** (9.0-10.0): Immediate exploitation
-- **High** (7.0-8.9): Urgent remediation
-- **Medium** (4.0-6.9): Planned remediation
-- **Low** (0.1-3.9): Best practice`;
-
-export default Skills;
+### Compliance Mapping
+- Map findings to PCI, ISO, SOC2, etc.`;

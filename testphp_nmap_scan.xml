@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///C:/Program Files (x86)/Nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.93 scan initiated Sun Dec 28 14:18:50 2025 as: nmap -sV -sC -oA testphp_nmap_scan -p 1-65535 http://testphp.vulnweb.com -->
+<nmaprun scanner="nmap" args="nmap -sV -sC -oA testphp_nmap_scan -p 1-65535 http://testphp.vulnweb.com" start="1766927930" startstr="Sun Dec 28 14:18:50 2025" version="7.93" xmloutputversion="1.05">
+<scaninfo type="syn" protocol="tcp" numservices="65535" services="1-65535"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<target specification="http://testphp.vulnweb.com" status="skipped" reason="invalid"/>
+<runstats><finished time="1766927935" timestr="Sun Dec 28 14:18:55 2025" summary="Nmap done at Sun Dec 28 14:18:55 2025; 0 IP addresses (0 hosts up) scanned in 5.06 seconds" elapsed="5.06" exit="success"/><hosts up="0" down="0" total="0"/>
+</runstats>
+</nmaprun>

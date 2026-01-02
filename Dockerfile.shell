@@ -1,0 +1,70 @@
+# Stage 1: Build security tools
+FROM golang:alpine AS tool-builder
+RUN apk add --no-cache git
+RUN go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+RUN go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest
+RUN go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+
+# Stage 2: Final image
+FROM ubuntu:22.04
+
+# Avoid prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install base dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    git \
+    unzip \
+    jq \
+    nmap \
+    libcap2-bin \
+    && apt-get clean
+
+# Create non-root user
+RUN groupadd -g 1000 tygr && useradd -u 1000 -g 1000 -m -s /bin/bash tygr
+
+# Install Node.js 20
+RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y nodejs \
+    && npm install -g --prefix /usr/local @anthropic-ai/sdk tsx \
+    && apt-get clean
+
+# Copy tools from builder
+COPY --from=tool-builder /go/bin/nuclei /usr/local/bin/
+COPY --from=tool-builder /go/bin/httpx /usr/local/bin/
+COPY --from=tool-builder /go/bin/subfinder /usr/local/bin/
+
+# Set capabilities for tools that need them as non-root
+RUN setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /usr/bin/nmap \
+    && setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /usr/local/bin/nuclei
+
+# Install Gotty
+RUN wget https://github.com/yudai/gotty/releases/download/v1.0.1/gotty_linux_amd64.tar.gz \
+    && tar -xzf gotty_linux_amd64.tar.gz \
+    && mv gotty /usr/local/bin/ \
+    && rm gotty_linux_amd64.tar.gz
+
+# Set up CisoAI CLI
+RUN mkdir -p /app && chown tygr:tygr /app
+WORKDIR /app
+COPY --chown=tygr:tygr package*.json ./
+COPY --chown=tygr:tygr tsconfig.json ./
+COPY --chown=tygr:tygr cisoai.ts ./
+COPY --chown=tygr:tygr db.ts ./
+COPY --chown=tygr:tygr prisma ./prisma/
+
+# Install dependencies and generate prisma client as cisoai user
+USER tygr
+RUN npm install && npx prisma generate
+
+# Final setup
+WORKDIR /home/tygr
+RUN echo 'alias tygr-cli="npx tsx /app/cisoai.ts"' >> ~/.bashrc
+RUN echo 'echo "🛡️  TYGR Security Intelligence Shell (Ubuntu 22.04)"' >> ~/.bashrc
+RUN echo 'echo "Type \"tygr-cli help\" to get started."' >> ~/.bashrc
+
+EXPOSE 8080
+
+CMD ["gotty", "-w", "--port", "8080", "bash"]

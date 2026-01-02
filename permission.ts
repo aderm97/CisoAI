@@ -121,10 +121,12 @@ export namespace Permission {
             pendingRequests.set(request.id, { request, resolve, timer });
 
             // Publish approval required event
+            console.log(`🔔 [Permission] Requesting human approval: ${request.id} (${request.action})`);
             Bus.publish(Events.APPROVAL_REQUIRED, request);
 
             // Also listen for response via bus
             Bus.subscribe<boolean>(`approval:${request.id}`, (approved) => {
+                console.log(`✅ [Permission] Received Bus signal for ${request.id}: ${approved ? "APPROVED" : "DENIED"}`);
                 clearTimeout(timer);
                 pendingRequests.delete(request.id);
                 resolve(approved);
@@ -150,6 +152,7 @@ export namespace Permission {
         };
 
         Bus.publish(Events.APPROVAL_GRANTED, response);
+        console.log(`✔️ [Permission] Approved: ${requestId} by ${approvedBy}`);
         pending.resolve(true);
         return true;
     }
@@ -172,6 +175,7 @@ export namespace Permission {
         };
 
         Bus.publish(Events.APPROVAL_DENIED, response);
+        console.log(`❌ [Permission] Denied: ${requestId}, Reason: ${reason}`);
         pending.resolve(false);
         return true;
     }

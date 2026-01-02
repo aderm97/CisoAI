@@ -32,14 +32,28 @@ export interface ExecutionLog {
   data?: unknown;
 }
 
-interface AssessmentState {
+export interface FeedItem {
+  id: string;
+  type: string;
+  title: string;
+  description: string;
+  department?: string;
+  impact: string;
+  createdAt: string;
+  metadata?: any;
+}
+
+export interface AssessmentState {
   // Connection state
   isConnected: boolean;
   isExecuting: boolean;
+  isLoading: boolean;
   error: string | null;
 
   // Assessment data
+  assessments: Assessment[];
   currentAssessment: Assessment | null;
+  sessionId: string | null;
   currentPhase: number;
   currentTask: string | null;
 
@@ -47,12 +61,19 @@ interface AssessmentState {
   findings: Finding[];
   pendingApprovals: ApprovalRequest[];
   executionLogs: ExecutionLog[];
+  feedItems: FeedItem[];
+  consoleLogs: { type: "info" | "err" | "output"; text: string; timestamp: string }[];
+  lastHeartbeat: number | null;
 
   // Actions
+  setAssessments: (assessments: Assessment[]) => void;
+  addAssessment: (assessment: Assessment) => void;
   setAssessment: (assessment: Assessment) => void;
   setConnected: (connected: boolean) => void;
   setExecuting: (executing: boolean) => void;
+  setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
+  setCurrentAssessment: (assessment: Assessment | null) => void;
 
   // SSE event handlers
   handlePhaseStarted: (data: any) => void;
@@ -62,7 +83,18 @@ interface AssessmentState {
   handleFindingDiscovered: (finding: Finding) => void;
   handleApprovalRequired: (approval: ApprovalRequest) => void;
   handleApprovalResolved: (approvalId: string) => void;
+  handleFeedItem: (item: FeedItem) => void;
+  setFeedItems: (items: FeedItem[]) => void;
+  handleConsoleLog: (log: { type: "info" | "err" | "output"; text: string }) => void;
+  handleInitAck: (data: any) => void;
   handleAssessmentCompleted: (data: any) => void;
+
+  // Heartbeat handlers
+  handleHeartbeat: (data: any) => void;
+  handleSubproblemStarted: (data: any) => void;
+  handleSubproblemCompleted: (data: any) => void;
+  handleProcessingUpdate: (data: any) => void;
+  setLastHeartbeat: (ts: number) => void;
 
   // Utilities
   addLog: (type: ExecutionLog["type"], message: string, data?: unknown) => void;
@@ -73,23 +105,33 @@ interface AssessmentState {
 // Store
 // =============================================================================
 
-export const useAssessmentStore = create<AssessmentState>((set, get) => ({
+export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
   // Initial state
   isConnected: false,
   isExecuting: false,
+  isLoading: false,
   error: null,
+  assessments: [],
   currentAssessment: null,
+  sessionId: null,
   currentPhase: 0,
   currentTask: null,
   findings: [],
   pendingApprovals: [],
   executionLogs: [],
+  feedItems: [],
+  consoleLogs: [],
+  lastHeartbeat: null,
 
   // Setters
+  setAssessments: (assessments) => set({ assessments }),
+  addAssessment: (assessment) => set((state) => ({ assessments: [assessment, ...state.assessments] })),
   setAssessment: (assessment) => set({ currentAssessment: assessment }),
   setConnected: (connected) => set({ isConnected: connected }),
   setExecuting: (executing) => set({ isExecuting: executing }),
+  setLoading: (loading) => set({ isLoading: loading }),
   setError: (error) => set({ error }),
+  setCurrentAssessment: (assessment) => set({ currentAssessment: assessment }),
 
   // SSE Event Handlers
   handlePhaseStarted: (data) => {
@@ -102,27 +144,28 @@ export const useAssessmentStore = create<AssessmentState>((set, get) => ({
   },
 
   handleTaskStarted: (data) => {
-    const taskName = data.taskName ?? data.toolName ?? data.name ?? data.task?.name ?? "Running task...";
+    const taskName = data.message || data.taskName || data.toolName || data.name || data.task?.name || "Running task...";
     set({ currentTask: taskName });
-    get().addLog("task", `Task started: ${taskName}`, data);
+    get().addLog("task", taskName, data);
   },
 
   handleTaskCompleted: (data) => {
-    const taskName = data.taskName ?? data.toolName ?? data.name ?? data.task?.name ?? "Task";
+    const taskName = data.taskName || data.toolName || data.name || data.task?.name || "Task";
     set({ currentTask: null });
-    get().addLog("task", `Task completed: ${taskName}`, data);
+    get().addLog("info", `COMPLETED: ${taskName}`, data);
   },
 
-  handleFindingDiscovered: (finding) => {
+  handleFindingDiscovered: (finding: any) => {
     set((state) => ({ findings: [...state.findings, finding] }));
+    const logMsg = finding.message || `[RESULT]: Found finding - ${finding.title}`;
     get().addLog(
       "finding",
-      `[${finding.severity.toUpperCase()}] ${finding.title}`,
+      logMsg,
       finding
     );
   },
 
-  handleApprovalRequired: (approval) => {
+  handleApprovalRequired: (approval: ApprovalRequest) => {
     set((state) => ({
       pendingApprovals: [...state.pendingApprovals, approval],
     }));
@@ -139,11 +182,40 @@ export const useAssessmentStore = create<AssessmentState>((set, get) => ({
     }));
   },
 
+  handleFeedItem: (item) => {
+    set((state) => ({
+      feedItems: [item, ...state.feedItems.slice(0, 49)].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i), // Unique items
+    }));
+  },
+
+  setFeedItems: (items) => {
+    set({ feedItems: items.slice(0, 50) });
+  },
+
+  handleConsoleLog: (log) => {
+    set((state) => ({
+      consoleLogs: [...state.consoleLogs.slice(-199), { ...log, timestamp: new Date().toISOString() }],
+    }));
+  },
+
+  handleInitAck: (data) => {
+    if (data.sessionId) {
+      set({ sessionId: data.sessionId });
+    }
+    get().addLog("info", data.message || "Connected to operational environment");
+  },
+
   handleAssessmentCompleted: (data) => {
-    set({ isExecuting: false, currentTask: null });
+    set((state) => ({
+      isExecuting: false,
+      currentTask: null,
+      currentAssessment: state.currentAssessment
+        ? { ...state.currentAssessment, status: "completed" }
+        : null,
+    }));
     get().addLog(
       "info",
-      `Assessment completed: ${data.tasksCompleted} tasks, ${data.findings?.length ?? 0} findings`,
+      `Assessment completed: ${data.tasksCompleted || 0} tasks, ${data.findingsCount || 0} findings`,
       data
     );
   },
@@ -162,16 +234,48 @@ export const useAssessmentStore = create<AssessmentState>((set, get) => ({
     }));
   },
 
+  // Heartbeat handlers
+  handleHeartbeat: (data) => {
+    set({ lastHeartbeat: Date.now() });
+  },
+
+  handleSubproblemStarted: (data) => {
+    get().addLog(
+      "phase",
+      `Sub-problem ${data.phaseIndex}/${data.totalPhases}: ${data.name} (${data.taskCount} tasks)`,
+      data
+    );
+  },
+
+  handleSubproblemCompleted: (data) => {
+    get().addLog(
+      "phase",
+      `Sub-problem completed: ${data.name} (${data.tasksCompleted} tasks, ${data.findingsCount} findings)`,
+      data
+    );
+  },
+
+  handleProcessingUpdate: (data) => {
+    set({ currentTask: data.status });
+  },
+
+  setLastHeartbeat: (ts) => set({ lastHeartbeat: ts }),
+
   reset: () =>
     set({
       isConnected: false,
       isExecuting: false,
+      isLoading: false,
       error: null,
       currentAssessment: null,
+      sessionId: null,
       currentPhase: 0,
       currentTask: null,
       findings: [],
       pendingApprovals: [],
       executionLogs: [],
+      feedItems: [],
+      consoleLogs: [],
+      lastHeartbeat: null,
     }),
 }));

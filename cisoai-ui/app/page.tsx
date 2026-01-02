@@ -13,7 +13,7 @@ export default function Home() {
             </div>
           </div>
           <h1 className="text-heading-1 text-foreground">
-            CisoAI
+            TYGR Security
           </h1>
           <p className="text-xl text-muted-foreground">
             AI-First Security Operations Platform

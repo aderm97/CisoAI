@@ -7,6 +7,7 @@
 
 import { Bus, Events } from "./bus";
 import { Permission, type RiskLevel } from "./permission";
+import { redis } from "./db.js";
 
 // =============================================================================
 // Types
@@ -137,6 +138,17 @@ export namespace Tool {
                 output,
             });
 
+            // Bridge to Redis for Web-CLI/Live Console
+            if (name !== "status_update") {
+                await redis.publish("live-console", JSON.stringify({
+                    sessionId: context.sessionId,
+                    tool: name,
+                    type: "output",
+                    content: output.data,
+                    timestamp: new Date().toISOString()
+                }));
+            }
+
             return output;
         } catch (error) {
             const output: ToolOutput = {
@@ -151,6 +163,15 @@ export namespace Tool {
                 tool: name,
                 output,
             });
+
+            // Bridge error to Redis Live Console
+            await redis.publish("live-console", JSON.stringify({
+                sessionId: context.sessionId,
+                tool: name,
+                type: "error",
+                content: output.error,
+                timestamp: new Date().toISOString()
+            }));
 
             return output;
         }
@@ -177,13 +198,34 @@ export namespace Tool {
             },
             riskLevel: "medium",
             tags: ["network", "scan", "discovery"],
-        }, async (input, context) => {
-            // Stub implementation - would run actual nmap
-            return {
-                type: "nmap_stub",
-                message: `Would scan ${input.target} with ports ${input.ports || 'default'}`,
-                target: input.target,
-            };
+        }, async (input) => {
+            const { exec } = await import("child_process");
+            const { promisify } = await import("util");
+            const execAsync = promisify(exec);
+
+            const target = input.target as string;
+            const ports = input.ports ? `-p ${input.ports}` : "";
+            const options = (input.options as string) || "-sV -sC";
+
+            try {
+                // Limit the buffer size and add a timeout
+                const { stdout, stderr } = await execAsync(`nmap ${options} ${ports} ${target}`, {
+                    timeout: 300000, // 5 minute timeout
+                });
+                return {
+                    format: "nmap",
+                    output: stdout,
+                    error: stderr,
+                    target,
+                };
+            } catch (error: any) {
+                return {
+                    success: false,
+                    error: error.message,
+                    stdout: error.stdout,
+                    stderr: error.stderr,
+                };
+            }
         });
 
         register({
@@ -202,11 +244,33 @@ export namespace Tool {
             riskLevel: "medium",
             tags: ["vulnerability", "scan", "web"],
         }, async (input) => {
-            return {
-                type: "nuclei_stub",
-                message: `Would scan ${input.target} with templates ${input.templates || 'all'}`,
-                target: input.target,
-            };
+            const { exec } = await import("child_process");
+            const { promisify } = await import("util");
+            const execAsync = promisify(exec);
+
+            const target = input.target as string;
+            const templates = input.templates ? `-t ${input.templates}` : "";
+            const severity = input.severity ? `-severity ${input.severity}` : "";
+
+            try {
+                // Nuclei can be slow, but we'll try running it with a timeout
+                const { stdout, stderr } = await execAsync(`nuclei -u ${target} ${templates} ${severity} -silent -no-color`, {
+                    timeout: 300000, // 5 minute timeout
+                });
+                return {
+                    format: "nuclei",
+                    output: stdout,
+                    error: stderr,
+                    target,
+                };
+            } catch (error: any) {
+                return {
+                    success: false,
+                    error: error.message,
+                    stdout: error.stdout,
+                    stderr: error.stderr,
+                };
+            }
         });
 
         register({
@@ -224,11 +288,32 @@ export namespace Tool {
             riskLevel: "low",
             tags: ["http", "web", "fingerprint"],
         }, async (input) => {
-            return {
-                type: "httpx_stub",
-                message: `Would probe ${input.target}`,
-                target: input.target,
-            };
+            const { exec } = await import("child_process");
+            const { promisify } = await import("util");
+            const execAsync = promisify(exec);
+
+            const target = input.target as string;
+            const probes = Array.isArray(input.probes) ? input.probes.join(",") : "";
+            const probeFlag = probes ? `-probe -p ${probes}` : "";
+
+            try {
+                const { stdout, stderr } = await execAsync(`httpx -u ${target} ${probeFlag} -silent -no-color`, {
+                    timeout: 60000, // 1 minute timeout
+                });
+                return {
+                    format: "httpx",
+                    output: stdout,
+                    error: stderr,
+                    target,
+                };
+            } catch (error: any) {
+                return {
+                    success: false,
+                    error: error.message,
+                    stdout: error.stdout,
+                    stderr: error.stderr,
+                };
+            }
         });
 
         register({
@@ -245,90 +330,139 @@ export namespace Tool {
             riskLevel: "low",
             tags: ["subdomain", "recon", "osint"],
         }, async (input) => {
-            return {
-                type: "subfinder_stub",
-                message: `Would enumerate subdomains for ${input.domain}`,
-                domain: input.domain,
-            };
+            const { exec } = await import("child_process");
+            const { promisify } = await import("util");
+            const execAsync = promisify(exec);
+
+            const domain = input.domain as string;
+
+            try {
+                const { stdout, stderr } = await execAsync(`subfinder -d ${domain} -silent`, {
+                    timeout: 60000, // 1 minute timeout
+                });
+                return {
+                    format: "subfinder",
+                    output: stdout,
+                    error: stderr,
+                    domain,
+                };
+            } catch (error: any) {
+                return {
+                    success: false,
+                    error: error.message,
+                    stdout: error.stdout,
+                    stderr: error.stderr,
+                };
+            }
         });
 
         register({
-            name: "curl",
-            description: "HTTP request tool",
+            name: "terminal",
+            description: "Execute arbitrary commands in the system terminal",
             category: "utility",
             inputSchema: {
                 type: "object",
                 properties: {
-                    url: { type: "string", description: "Target URL" },
-                    method: { type: "string", description: "HTTP method" },
-                    headers: { type: "object", description: "Request headers" },
-                    data: { type: "string", description: "Request body" },
-                    timeout: { type: "number", description: "Timeout in ms (default 10000)" },
+                    command: { type: "string", description: "Command to execute" },
+                    cwd: { type: "string", description: "Working directory" },
                 },
-                required: ["url"],
+                required: ["command"],
             },
-            riskLevel: "low",
-            tags: ["http", "request", "utility"],
+            riskLevel: "medium",
+            tags: ["terminal", "bash", "powershell", "utility"],
         }, async (input) => {
-            // HTTP request with better error handling
-            const url = input.url as string;
-            const method = (input.method as string) || "GET";
-            const timeout = (input.timeout as number) || 10000;
+            const { exec } = await import("child_process");
+            const { promisify } = await import("util");
+            const execAsync = promisify(exec);
 
             try {
-                // Create abort controller for timeout
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), timeout);
-
-                const response = await fetch(url, {
-                    method,
-                    headers: {
-                        "User-Agent": "CisoAI/1.0 SecurityScanner",
-                        ...(input.headers as Record<string, string> || {}),
-                    },
-                    body: method !== "GET" ? (input.data as string) : undefined,
-                    signal: controller.signal,
+                const { stdout, stderr } = await execAsync(input.command as string, {
+                    cwd: (input.cwd as string) || process.cwd(),
+                    timeout: 300000, // 5 minute timeout
                 });
-
-                clearTimeout(timeoutId);
-
-                const body = await response.text();
-
                 return {
-                    success: true,
-                    status: response.status,
-                    statusText: response.statusText,
-                    headers: Object.fromEntries(response.headers.entries()),
-                    body: body.slice(0, 5000), // Limit response body
-                    bodyLength: body.length,
+                    stdout,
+                    stderr,
                 };
             } catch (error: any) {
-                // More detailed error information
-                let errorMsg = error.message || String(error);
-                let errorType = "unknown";
-
-                if (error.name === "AbortError") {
-                    errorType = "timeout";
-                    errorMsg = `Request timed out after ${timeout}ms`;
-                } else if (errorMsg.includes("ENOTFOUND")) {
-                    errorType = "dns";
-                    errorMsg = `DNS lookup failed for ${url}`;
-                } else if (errorMsg.includes("ECONNREFUSED")) {
-                    errorType = "connection";
-                    errorMsg = `Connection refused by ${url}`;
-                } else if (errorMsg.includes("certificate") || errorMsg.includes("SSL") || errorMsg.includes("TLS")) {
-                    errorType = "tls";
-                    errorMsg = `TLS/SSL error: ${errorMsg}`;
-                }
-
                 return {
                     success: false,
-                    status: 0,
-                    error: errorMsg,
-                    errorType,
-                    url,
+                    error: error.message,
+                    stdout: error.stdout,
+                    stderr: error.stderr,
                 };
             }
+        });
+
+        register({
+            name: "status_update",
+            description: "Update the UI with the current activity description",
+            category: "utility",
+            inputSchema: {
+                type: "object",
+                properties: {
+                    message: { type: "string", description: "Activity description" },
+                    task: { type: "string", description: "Current task name" },
+                },
+                required: ["message"],
+            },
+            riskLevel: "low",
+            tags: ["status", "ui", "utility"],
+        }, async (input, context) => {
+            Bus.publish(Events.PROCESSING_UPDATE, {
+                sessionId: context.sessionId,
+                status: `[STATUS]: ${input.message}`,
+                task: input.task,
+                timestamp: new Date().toISOString(),
+            });
+            return { success: true };
+        });
+
+        register({
+            name: "report_finding",
+            description: "Report a security finding found during the assessment",
+            category: "utility",
+            inputSchema: {
+                type: "object",
+                properties: {
+                    severity: { enum: ["critical", "high", "medium", "low", "info"] },
+                    title: { type: "string" },
+                    description: { type: "string" },
+                    evidence: { type: "string" },
+                    remediation: { type: "string" },
+                    cwe: { type: "string" },
+                    cvss: { type: "number" },
+                    affectedAsset: { type: "string" },
+                    attachments: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            properties: {
+                                url: { type: "string" },
+                                type: { enum: ["IMAGE", "PDF", "TEXT", "LINK"] }
+                            },
+                            required: ["url", "type"]
+                        }
+                    }
+                },
+                required: ["severity", "title", "description"],
+            },
+            riskLevel: "low",
+            tags: ["finding", "reporting", "vulnerability"],
+        }, async (input, context) => {
+            const finding = {
+                ...input,
+                id: crypto.randomUUID(),
+                timestamp: new Date().toISOString(),
+            };
+
+            Bus.publish(Events.FINDING_DISCOVERED, {
+                sessionId: context.sessionId,
+                message: `[RESULT]: Found finding - ${input.title}`,
+                finding,
+            });
+
+            return { success: true, findingId: (finding as any).id };
         });
 
         console.log(`🔧 Registered ${registry.size} security tools`);

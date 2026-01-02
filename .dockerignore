@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+.git
+.env
+*.log
+docker-compose.override.yml
+cisoai-ui/node_modules
+cisoai-ui/.next
+cisoai-ui/out

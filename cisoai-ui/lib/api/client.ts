@@ -12,7 +12,7 @@ class APIClient {
     options: RequestInit = {}
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`;
-    
+
     const config: RequestInit = {
       ...options,
       headers: {
@@ -22,15 +22,18 @@ class APIClient {
     };
 
     try {
+      console.log(`[API] Requesting: ${url}`);
       const response = await fetch(url, config);
-      
+
       if (!response.ok) {
         const error = await response.json().catch(() => ({}));
+        console.error(`[API] Error ${response.status}:`, error);
         throw new Error(error.message || `HTTP ${response.status}: ${response.statusText}`);
       }
 
       return response.json();
     } catch (error) {
+      console.error(`[API] Network/Request Error for ${url}:`, error);
       if (error instanceof Error) {
         throw error;
       }
@@ -60,6 +63,10 @@ class APIClient {
 
   async delete<T>(endpoint: string, options?: RequestInit): Promise<T> {
     return this.request<T>(endpoint, { ...options, method: "DELETE" });
+  }
+
+  async executeAssessment(planId: string, target: string): Promise<{ streamUrl: string }> {
+    return this.post<{ streamUrl: string }>(`/api/assessment/execute/${planId}`, { target });
   }
 
   createSSE(endpoint: string): EventSource {

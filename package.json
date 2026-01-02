@@ -10,31 +10,46 @@
   "scripts": {
     "cisoai": "tsx cisoai.ts",
     "build": "tsc",
-    "dev": "tsx watch core-index.ts",
+    "dev": "tsx watch server.ts",
     "test:skills": "tsx test-skills.ts",
     "test:integration": "tsx test-integration.ts",
     "test:findings": "tsx test-findings.ts",
     "test:e2e": "tsx test-e2e.ts",
     "test:live": "tsx test-live.ts",
     "server": "tsx server.ts",
+    "worker": "tsx worker.ts",
     "execute": "tsx execute-assessment.ts",
+    "cleanup": "tsx scripts/cleanup.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "infra:up": "docker-compose up -d postgres redis",
+    "dev:ui": "npm run dev --prefix cisoai-ui",
+    "dev:all": "concurrently -n \"SERVER,WORKER,UI\" -c \"blue,green,magenta\" \"npm run dev\" \"npm run worker\" \"npm run dev:ui\"",
+    "dev:super": "npm run cleanup && npm run infra:up && npm run dev:all",
     "test": "tsx test-skills.ts && tsx test-integration.ts && tsx test-findings.ts",
     "start": "node dist/index.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.0",
     "@hono/node-server": "^1.19.7",
+    "@prisma/adapter-pg": "7.2.0",
+    "@types/pg": "8.16.0",
+    "bullmq": "^5.66.3",
     "dotenv": "^17.2.3",
     "hono": "^4.7.0",
+    "ioredis": "^5.8.2",
+    "pg": "8.16.3",
     "yaml": "^2.7.0"
   },
   "devDependencies": {
+    "@prisma/client": "^7.2.0",
     "@types/node": "^22.10.0",
+    "concurrently": "^9.2.1",
+    "prisma": "^7.2.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=18.0.0"
   },
   "keywords": [
     "security",

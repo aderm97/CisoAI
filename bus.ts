@@ -23,10 +23,17 @@ type Subscriber<T = unknown> = (data: T) => void | Promise<void>;
 // =============================================================================
 
 export const Events = {
+    // Heartbeat / Progress events (keep-alive)
+    HEARTBEAT: "heartbeat",
+    SUBPROBLEM_STARTED: "subproblem:started",
+    SUBPROBLEM_COMPLETED: "subproblem:completed",
+    PROCESSING_UPDATE: "processing:update",
+
     // Agent events
     AGENT_THINKING: "agent:thinking",
     AGENT_STREAMING: "agent:streaming",
     AGENT_TOOL_CALL: "agent:tool_call",
+    AGENT_TOOL_OUTPUT: "agent:tool_output",
     AGENT_TOOL_RESULT: "agent:tool_result",
     AGENT_COMPLETE: "agent:complete",
     AGENT_ERROR: "agent:error",
@@ -54,6 +61,8 @@ export const Events = {
 // =============================================================================
 // Bus Implementation
 // =============================================================================
+
+import { safePublish } from "./db.js";
 
 export namespace Bus {
     const subscribers = new Map<string, Set<Subscriber>>();
@@ -135,6 +144,13 @@ export namespace Bus {
                     console.error(`Bus handler error for ${topic}:`, error);
                 }
             }
+        }
+
+        // Bridge to Redis/Local Fallback for UI Visibility (SSE)
+        if (message.sessionId) {
+            safePublish(`session-events:${message.sessionId}`, JSON.stringify(message)).catch(err => {
+                console.error("[BUS] Failed to bridge event to pub/sub:", err);
+            });
         }
 
         // Wildcard subscribers (topic:*)
