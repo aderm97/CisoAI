@@ -16,8 +16,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TYGR Security - War Room",
-  description: "AI-powered security assessment and threat monitoring platform",
+  title: "CisoAI – War Room",
+  description: "CisoAI – AI-First Security Operations Platform",
 };
 
 export default function RootLayout({

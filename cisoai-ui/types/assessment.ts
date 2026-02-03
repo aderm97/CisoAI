@@ -71,7 +71,7 @@ export interface TaskResult {
 
 export interface Finding {
   id: string;
-  severity: "critical" | "high" | "medium" | "low" | "info";
+  severity: "critical" | "high" | "medium" | "low" | "info" | "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "INFO";
   title: string;
   description: string;
   evidence?: string;
@@ -82,6 +82,13 @@ export interface Finding {
   attachments?: Array<{ url: string; type: "IMAGE" | "PDF" | "TEXT" | "LINK" }>;
   assessmentId?: string;
   createdAt?: string;
+  tool?: string;
+  status?: string;
+  triageStatus?: string;
+  revalidationStatus?: string;
+  closureReason?: string;
+  closureJustification?: string;
+  assignedTo?: { id: string; name: string; email: string };
 }
 
 export interface SkillSelection {

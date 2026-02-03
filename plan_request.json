@@ -1,8 +1,0 @@
-{
-    "type": "web-app-pentest",
-    "target": "https://example.com",
-    "scope": [
-        "example.com"
-    ],
-    "priority": "speed"
-}

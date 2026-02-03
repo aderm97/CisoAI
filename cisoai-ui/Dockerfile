@@ -9,7 +9,12 @@ RUN npm install --legacy-peer-deps
 COPY . .
 # Set environment variables for build
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001
+ARG AUTH_MODE=demo
+# NextAuth requires AUTH_SECRET at build time for production builds
+ARG AUTH_SECRET=temporary-build-secret-123
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV AUTH_MODE=$AUTH_MODE
+ENV AUTH_SECRET=$AUTH_SECRET
 
 RUN npm run build
 

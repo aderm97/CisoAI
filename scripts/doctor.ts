@@ -1,6 +1,6 @@
 import { execSync } from "child_process";
 import net from "net";
-import { prisma, redis } from "../db";
+import { prisma, redis } from "../src/core/db.js";
 
 async function checkPort(port: number, host: string = "localhost"): Promise<boolean> {
     return new Promise((resolve) => {

@@ -2,109 +2,143 @@
 
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
+import { authFetch } from "@/lib/api-client";
 
 export interface ThreatEvent {
   id: string;
   timestamp: string;
   severity: "critical" | "high" | "medium" | "low" | "info";
   message: string;
+  source?: string;
 }
 
 interface ThreatTickerProps {
-  events?: ThreatEvent[];
   maxVisible?: number;
   className?: string;
 }
 
 const severityConfig = {
-  critical: { color: "text-[#FF8B8B]", dot: "bg-[#FF8B8B]" },
-  high: { color: "text-[#f59e0b]", dot: "bg-[#f59e0b]" },
-  medium: { color: "text-[#C3C4FF]", dot: "bg-[#C3C4FF]" },
-  low: { color: "text-[#B7E4C7]", dot: "bg-[#B7E4C7]" },
-  info: { color: "text-gray-400", dot: "bg-gray-500" },
+  critical: { color: "text-siren", dot: "bg-siren siren-glow" },
+  high: { color: "text-amber-500", dot: "bg-amber-500 amber-glow" },
+  medium: { color: "text-electric", dot: "bg-electric electric-glow" },
+  low: { color: "text-neon", dot: "bg-neon neon-glow" },
+  info: { color: "text-muted-foreground", dot: "bg-card-border" },
 };
 
-const defaultEvents: ThreatEvent[] = [
-  {
-    id: "1",
-    timestamp: new Date().toISOString(),
-    severity: "critical",
-    message: "SQL Injection vulnerability detected on /api/users",
-  },
-  {
-    id: "2",
-    timestamp: new Date().toISOString(),
-    severity: "high",
-    message: "Unauthorized access attempt from 192.168.1.100",
-  },
-  {
-    id: "3",
-    timestamp: new Date().toISOString(),
-    severity: "medium",
-    message: "SSL certificate expiring in 7 days",
-  },
-  {
-    id: "4",
-    timestamp: new Date().toISOString(),
-    severity: "info",
-    message: "Security scan completed for api.example.com",
-  },
-];
-
-export function ThreatTicker({ events = defaultEvents, maxVisible = 5, className }: ThreatTickerProps) {
+export function ThreatTicker({ maxVisible = 5, className }: ThreatTickerProps) {
+  const [events, setEvents] = useState<ThreatEvent[]>([]);
+  const [loading, setLoading] = useState(true);
   const [mounted, setMounted] = useState(false);
-  const [visibleEvents, setVisibleEvents] = useState(events.slice(0, maxVisible));
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const fetchEvents = async () => {
+    try {
+      const res = await authFetch(`/api/events/threats?limit=${maxVisible * 2}`);
+      if (!res.ok) {
+        console.error("Failed to fetch threat events:", res.status);
+        return;
+      }
+      const data = await res.json();
+
+      // Deduplicate and merge with existing events
+      setEvents(prevEvents => {
+        const newEvents = data as ThreatEvent[];
+        const eventMap = new Map<string, ThreatEvent>();
+
+        // Add existing events first
+        prevEvents.forEach(e => eventMap.set(e.id, e));
+
+        // Then add/overwrite with new events
+        newEvents.forEach(e => eventMap.set(e.id, e));
+
+        // Convert back to array, sort by timestamp, and limit
+        return Array.from(eventMap.values())
+          .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+          .slice(0, maxVisible * 2);
+      });
+    } catch (err) {
+      console.error("Error fetching threat events:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    setVisibleEvents(events.slice(0, maxVisible));
-  }, [events, maxVisible]);
+    fetchEvents();
+
+    // Poll every 10 seconds
+    const interval = setInterval(fetchEvents, 10000);
+    return () => clearInterval(interval);
+  }, [maxVisible]);
+
+  const visibleEvents = events.slice(0, maxVisible);
 
   const formatTime = (timestamp: string) => {
-    if (!mounted) return "--:--:--";
+    if (!mounted) return "00:00:00";
     const date = new Date(timestamp);
-    return date.toLocaleTimeString("en-US", {
+    return date.toLocaleTimeString("en-GB", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
+      hour12: false
     });
   };
 
   return (
-    <div className={cn("war-room-card p-6 space-y-4", className)}>
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-gray-100">Threat Feed</h3>
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 bg-[#B7E4C7] rounded-full animate-pulse" />
-          <span className="text-xs text-gray-400">LIVE</span>
-        </div>
+    <section className={cn("bg-card-surface border border-card-border p-5 space-y-5 rounded-sm shadow-2xl relative overflow-hidden", className)} aria-label="Threat Feed" role="region">
+      {/* Decorative Scanline */}
+      <div className="absolute top-0 left-0 w-full h-[1px] bg-primary/20 animate-scan-fast pointer-events-none" />
+
+      <div className="flex items-center justify-between border-b border-card-border pb-3">
+        <h3 className="text-[13px] font-bold text-foreground/80">Threat Feed</h3>
       </div>
 
-      <div className="space-y-2 scrollbar-thin max-h-80 overflow-y-auto pr-2">
-        {visibleEvents.map((event, index) => (
-          <div
-            key={event.id}
-            className="flex items-start gap-3 p-3 rounded-2xl bg-[#0A0B0D]/40 border border-[#2A2B2E]/50 hover:border-[#2A2B2E] transition-all duration-300"
-            style={{
-              animation: `slideIn 0.4s ease-out ${index * 0.1}s backwards`,
-            }}
-          >
-            <div className={cn("w-2 h-2 rounded-full mt-1.5", severityConfig[event.severity].dot)} />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs text-gray-500 font-mono">{formatTime(event.timestamp)}</span>
-                <span className={cn("text-xs font-medium uppercase", severityConfig[event.severity].color)}>
-                  {event.severity}
-                </span>
-              </div>
-              <p className="text-sm text-gray-300 leading-relaxed">{event.message}</p>
+      <ul className="space-y-1.5 scrollbar-thin max-h-[400px] overflow-y-auto pr-2" aria-live="polite" role="list">
+        {loading && visibleEvents.length === 0 ? (
+          <li className="text-center py-6 text-[13px] text-muted-foreground">
+            Loading events...
+          </li>
+        ) : visibleEvents.length === 0 ? (
+          <li className="text-center py-6 border border-dashed border-card-border rounded-sm">
+            <div className="text-[13px] text-muted-foreground">
+              No recent events
             </div>
-          </div>
-        ))}
-      </div>
+          </li>
+        ) : (
+          visibleEvents.map((event, index) => (
+            <li
+              key={event.id}
+              className="flex items-start gap-4 p-3 rounded-sm bg-muted/10 border border-card-border hover:border-primary/30 transition-all group relative overflow-hidden"
+              style={{
+                animation: `slideIn 0.3s ease-out ${index * 0.05}s backwards`,
+              }}
+            >
+              {/* Active Indicator Bar */}
+              <div className={cn("absolute left-0 top-0 bottom-0 w-1", severityConfig[event.severity].dot)} />
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className={cn("text-[11px] font-medium", severityConfig[event.severity].color)}>
+                    {event.severity}
+                  </span>
+                  <span className="text-[9px] text-muted-foreground/50 font-mono tracking-tighter">[{formatTime(event.timestamp)}]</span>
+                </div>
+                <p className="text-[13px] font-medium text-foreground/80 leading-normal group-hover:text-foreground transition-colors">
+                  {event.message}
+                </p>
+                {event.source && (
+                  <p className="text-[9px] text-muted-foreground/60 font-mono mt-1">
+                    {event.source}
+                  </p>
+                )}
+              </div>
+            </li>
+          ))
+        )}
+      </ul>
 
       <style jsx>{`
         @keyframes slideIn {
@@ -118,6 +152,6 @@ export function ThreatTicker({ events = defaultEvents, maxVisible = 5, className
           }
         }
       `}</style>
-    </div>
+    </section>
   );
 }

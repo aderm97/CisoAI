@@ -1,7 +1,0 @@
-{
-    "type": "web-app-pentest",
-    "target": "http://testphp.vulnweb.com",
-    "scope": [
-        "testphp.vulnweb.com"
-    ]
-}

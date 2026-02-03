@@ -54,7 +54,7 @@ export function FindingTriage() {
                     </div>
                     <div>
                         <h3 className="text-sm font-bold text-foreground leading-none">Vulnerability Triage</h3>
-                        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter mt-1">Actionable Intelligence Flow</p>
+                        <p className="text-[11px] text-muted-foreground font-medium mt-1">Actionable Intelligence Flow</p>
                     </div>
                 </div>
                 <div className="text-[10px] bg-amber/10 text-amber px-2 py-0.5 rounded border border-amber/30 font-bold">
@@ -66,7 +66,7 @@ export function FindingTriage() {
                 {findings.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-8 opacity-50">
                         <CheckCircle2 className="h-8 w-8 text-emerald mb-2" />
-                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Environment Secure</p>
+                        <p className="text-xs font-bold text-muted-foreground">Environment Secure</p>
                     </div>
                 ) : (
                     findings.map((finding) => (
@@ -89,7 +89,7 @@ export function FindingTriage() {
                                         )}>
                                             {finding.severity}
                                         </span>
-                                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-tighter">
+                                        <span className="text-[11px] text-muted-foreground font-medium">
                                             {finding.assessment?.target || "Unknown"}
                                         </span>
                                     </div>

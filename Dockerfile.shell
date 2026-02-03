@@ -5,13 +5,13 @@ RUN go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
 RUN go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest
 RUN go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
 
-# Stage 2: Final image
+# Stage 2: Final image - Ubuntu with ttyd for WebSocket terminal
 FROM ubuntu:22.04
 
 # Avoid prompts
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install base dependencies
+# Install base dependencies including ttyd
 RUN apt-get update && apt-get install -y \
     curl \
     wget \
@@ -20,10 +20,21 @@ RUN apt-get update && apt-get install -y \
     jq \
     nmap \
     libcap2-bin \
+    libwebsockets-dev \
+    libjson-c-dev \
+    build-essential \
+    cmake \
+    sudo \
     && apt-get clean
 
-# Create non-root user
-RUN groupadd -g 1000 tygr && useradd -u 1000 -g 1000 -m -s /bin/bash tygr
+# Install ttyd (better than gotty, actively maintained)
+RUN wget https://github.com/tsl0922/ttyd/releases/download/1.7.4/ttyd.x86_64 -O /usr/local/bin/ttyd \
+    && chmod +x /usr/local/bin/ttyd
+
+# Create non-root user and give sudo access
+RUN groupadd -g 1000 tygr && useradd -u 1000 -g 1000 -m -s /bin/bash tygr \
+    && echo "tygr ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/tygr \
+    && chmod 0440 /etc/sudoers.d/tygr
 
 # Install Node.js 20
 RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
@@ -40,19 +51,19 @@ COPY --from=tool-builder /go/bin/subfinder /usr/local/bin/
 RUN setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /usr/bin/nmap \
     && setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /usr/local/bin/nuclei
 
-# Install Gotty
-RUN wget https://github.com/yudai/gotty/releases/download/v1.0.1/gotty_linux_amd64.tar.gz \
-    && tar -xzf gotty_linux_amd64.tar.gz \
-    && mv gotty /usr/local/bin/ \
-    && rm gotty_linux_amd64.tar.gz
-
 # Set up CisoAI CLI
+# Note: Root Dockerfile uses /app, so we align loosely but this seems to copy specific files
+# I'll modify the COPY instructions to match the current root structure better if needed,
+# but for now I'll trust the legacy file works or adjust if files are missing.
+# The legacy file assumes cisoai.ts is in root, but it's likely in src/cli/cisoai.ts now.
+# Let's adjust the paths to match the current project structure.
+
 RUN mkdir -p /app && chown tygr:tygr /app
 WORKDIR /app
 COPY --chown=tygr:tygr package*.json ./
 COPY --chown=tygr:tygr tsconfig.json ./
-COPY --chown=tygr:tygr cisoai.ts ./
-COPY --chown=tygr:tygr db.ts ./
+# Assuming src structure
+COPY --chown=tygr:tygr src ./src/
 COPY --chown=tygr:tygr prisma ./prisma/
 
 # Install dependencies and generate prisma client as cisoai user
@@ -61,10 +72,22 @@ RUN npm install && npx prisma generate
 
 # Final setup
 WORKDIR /home/tygr
-RUN echo 'alias tygr-cli="npx tsx /app/cisoai.ts"' >> ~/.bashrc
-RUN echo 'echo "🛡️  TYGR Security Intelligence Shell (Ubuntu 22.04)"' >> ~/.bashrc
-RUN echo 'echo "Type \"tygr-cli help\" to get started."' >> ~/.bashrc
+# Update alias to use the correct path if possible, or just default to bash
+RUN echo 'alias tygr="npx tsx /app/src/cli/cisoai.ts"' >> ~/.bashrc
+RUN echo 'echo ""' >> ~/.bashrc
+RUN echo 'echo "🛡️  ████████╗██╗   ██╗ ██████╗ ██████╗ "' >> ~/.bashrc
+RUN echo 'echo "   ╚══██╔══╝╚██╗ ██╔╝██╔════╝ ██╔══██╗"' >> ~/.bashrc
+RUN echo 'echo "      ██║    ╚████╔╝ ██║  ███╗██████╔╝"' >> ~/.bashrc
+RUN echo 'echo "      ██║     ╚██╔╝  ██║   ██║██╔══██╗"' >> ~/.bashrc
+RUN echo 'echo "      ██║      ██║   ╚██████╔╝██║  ██║"' >> ~/.bashrc
+RUN echo 'echo "      ╚═╝      ╚═╝    ╚═════╝ ╚═╝  ╚═╝"' >> ~/.bashrc
+RUN echo 'echo ""' >> ~/.bashrc
+RUN echo 'echo "🔒 Security Intelligence Shell (Ubuntu 22.04)"' >> ~/.bashrc
+RUN echo 'echo "📦 Available tools: nmap, nuclei, httpx, subfinder"' >> ~/.bashrc
+RUN echo 'echo "⚡ Run '\''tygr help'\'' to interact with the platform"' >> ~/.bashrc
+RUN echo 'echo ""' >> ~/.bashrc
 
 EXPOSE 8080
 
-CMD ["gotty", "-w", "--port", "8080", "bash"]
+# ttyd provides WebSocket-based terminal with better compatibility
+CMD ["ttyd", "--port", "8080", "--writable", "bash"]

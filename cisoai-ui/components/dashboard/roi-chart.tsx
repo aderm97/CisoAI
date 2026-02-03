@@ -25,17 +25,17 @@ export function ROIChart() {
         <div className="p-6 glass rounded-2xl h-full flex flex-col">
             <div className="flex items-center justify-between mb-6">
                 <div>
-                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Executive ROI Analysis</h3>
+                    <h3 className="text-sm font-bold text-foreground">Executive ROI Analysis</h3>
                     <p className="text-lg font-bold text-foreground mt-1">Remediated vs Discovered</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <div className="flex items-center gap-1.5">
                         <div className="h-2 w-2 rounded-full bg-primary shadow-[0_0_5px_rgba(59,130,246,0.5)]" />
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Found</span>
+                        <span className="text-[11px] text-muted-foreground font-medium">Found</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                         <div className="h-2 w-2 rounded-full bg-emerald shadow-[0_0_5px_rgba(16,185,129,0.5)]" />
-                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">Fixed</span>
+                        <span className="text-[11px] text-muted-foreground font-medium">Fixed</span>
                     </div>
                 </div>
             </div>
@@ -102,14 +102,14 @@ export function ROIChart() {
 
             <div className="mt-4 pt-4 border-t border-border/50 flex items-center gap-4">
                 <div className="flex-1">
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold leading-none">Security Efficiency</p>
+                    <p className="text-[11px] text-muted-foreground font-medium leading-none">Security Efficiency</p>
                     <div className="flex items-center gap-2 mt-1">
                         <span className="text-xl font-bold text-emerald">87.1%</span>
                         <span className="text-[10px] text-emerald bg-emerald/10 px-1.5 py-0.5 rounded font-bold">+2.4%</span>
                     </div>
                 </div>
                 <div className="flex-1">
-                    <p className="text-[10px] text-muted-foreground uppercase font-bold leading-none">Mean Time to Fix</p>
+                    <p className="text-[11px] text-muted-foreground font-medium leading-none">Mean Time to Fix</p>
                     <div className="flex items-center gap-2 mt-1">
                         <span className="text-xl font-bold text-foreground">4.2d</span>
                         <span className="text-[10px] text-emerald bg-emerald/10 px-1.5 py-0.5 rounded font-bold">-0.8d</span>

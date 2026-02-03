@@ -1,5 +1,8 @@
 "use client";
 
+import { Activity } from "lucide-react";
+import { cn } from "@/lib/utils";
+
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const weeks = Array.from({ length: 12 }, (_, i) => i);
 
@@ -20,33 +23,40 @@ const colorScale = [
 
 export function ActivityHeatmap() {
     return (
-        <div className="p-6 glass rounded-2xl h-full flex flex-col">
-            <div className="mb-6">
-                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Assessment Frequency</h3>
-                <p className="text-lg font-bold text-foreground mt-1">Activity Heatmap</p>
+        <div className="p-8 bg-card-surface border border-card-border rounded-sm h-full flex flex-col relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-10">
+                <Activity className="h-6 w-6 text-primary" />
+            </div>
+
+            <div className="mb-8">
+                <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em] italic font-mono mb-2">ENGAGEMENT_TEMPORAL_MATRIX</h3>
+                <p className="text-2xl font-black text-foreground tracking-tighter uppercase italic leading-none">ACTIVITY_HEATMAP</p>
             </div>
 
             <div className="flex-1 flex flex-col justify-center">
-                <div className="flex gap-2 mb-2">
-                    <div className="w-8 shrink-0" />
-                    <div className="flex-1 flex justify-between px-2">
+                <div className="flex gap-3 mb-4">
+                    <div className="w-10 shrink-0" />
+                    <div className="flex-1 flex justify-between px-1">
                         {weeks.map((w) => (
-                            <span key={w} className="text-[9px] font-bold text-muted-foreground uppercase">W{w + 1}</span>
+                            <span key={w} className="text-[8px] font-black text-muted-foreground/40 uppercase tracking-tighter">W_{w + 1}</span>
                         ))}
                     </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-3">
                     {days.map((day, dIdx) => (
-                        <div key={day} className="flex gap-2 items-center">
-                            <span className="w-8 text-[10px] font-bold text-muted-foreground uppercase">{day}</span>
+                        <div key={day} className="flex gap-3 items-center">
+                            <span className="w-10 text-[9px] font-black text-muted-foreground/60 uppercase italic">{day}</span>
                             <div className="flex-1 flex justify-between">
                                 {weeks.map((w, wIdx) => {
                                     const val = data[wIdx][dIdx];
                                     return (
                                         <div
                                             key={`${wIdx}-${dIdx}`}
-                                            className={`h-4 w-4 rounded-[3px] transition-all hover:ring-2 hover:ring-primary/50 cursor-pointer ${colorScale[val]}`}
+                                            className={cn(
+                                                "h-5 w-5 rounded-[1px] transition-all cursor-pointer border border-transparent hover:border-white/20",
+                                                colorScale[val]
+                                            )}
                                             title={`${val} assessments on ${day}`}
                                         />
                                     );
@@ -57,12 +67,14 @@ export function ActivityHeatmap() {
                 </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-2 px-1">
-                <span className="text-[9px] font-bold text-muted-foreground uppercase">Less</span>
-                {colorScale.map((c, i) => (
-                    <div key={i} className={`h-2.5 w-2.5 rounded-[2px] ${c}`} />
-                ))}
-                <span className="text-[9px] font-bold text-muted-foreground uppercase">More</span>
+            <div className="mt-8 flex items-center justify-end gap-3 px-1">
+                <span className="text-[8px] font-black text-muted-foreground/30 uppercase tracking-[0.2em]">LOW_INTENSITY</span>
+                <div className="flex gap-1">
+                    {colorScale.map((c, i) => (
+                        <div key={i} className={cn("h-3 w-3 rounded-[1px] border border-white/5", c)} />
+                    ))}
+                </div>
+                <span className="text-[8px] font-black text-muted-foreground/30 uppercase tracking-[0.2em]">MAX_CAPACITY</span>
             </div>
         </div>
     );

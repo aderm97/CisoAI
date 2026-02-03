@@ -1,9 +1,42 @@
 "use client";
 
-import { useId } from "react";
-import { Zap, Turtle, Rocket, Shield } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export type ScanIntensity = "stealth" | "balanced" | "aggressive" | "extreme";
+
+interface IntensityConfig {
+    id: ScanIntensity;
+    label: string;
+    color: string;
+    desc: string;
+}
+
+const intensityLevels: IntensityConfig[] = [
+    {
+        id: "stealth",
+        label: "Stealth Scan",
+        color: "bg-neon",
+        desc: "Low-rate requests to bypass WAF detection"
+    },
+    {
+        id: "balanced",
+        label: "Balanced Ops",
+        color: "bg-electric",
+        desc: "Heuristics enabled with standard rate limiting"
+    },
+    {
+        id: "aggressive",
+        label: "ADHD Scan",
+        color: "bg-amber-500",
+        desc: "Hyper-threaded probing: Rapid context switching"
+    },
+    {
+        id: "extreme",
+        label: "Extreme Scan",
+        color: "bg-siren",
+        desc: "Unthrottled stress testing with full payload set"
+    },
+];
 
 interface ScanIntensitySliderProps {
     value: ScanIntensity;
@@ -12,105 +45,75 @@ interface ScanIntensitySliderProps {
 }
 
 export function ScanIntensitySlider({ value, onChange, disabled }: ScanIntensitySliderProps) {
-    const id = useId();
-
-    const intensities: { value: ScanIntensity; label: string; icon: any; color: string; desc: string }[] = [
-        {
-            value: "stealth",
-            label: "Stealth",
-            icon: Turtle,
-            color: "text-blue-400 bg-blue-500/10 border-blue-500/20",
-            desc: "Slow & careful. Max loops: 15. Timeout: 10m."
-        },
-        {
-            value: "balanced",
-            label: "Balanced",
-            icon: Shield,
-            color: "text-green-400 bg-green-500/10 border-green-500/20",
-            desc: "Standard speed. Max loops: 10. Timeout: 5m."
-        },
-        {
-            value: "aggressive",
-            label: "Aggressive",
-            icon: Zap,
-            color: "text-orange-400 bg-orange-500/10 border-orange-500/20",
-            desc: "Fast execution. Max loops: 6. Timeout: 3m."
-        },
-        {
-            value: "extreme",
-            label: "Extreme",
-            icon: Rocket,
-            color: "text-red-400 bg-red-500/10 border-red-500/20",
-            desc: "Rapid fire. Max loops: 4. Timeout: 2m."
-        },
-    ];
-
-    const currentIndex = intensities.findIndex(i => i.value === value);
-    const activeDetails = intensities[currentIndex];
+    const currentIndex = intensityLevels.findIndex(l => l.id === value);
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center justify-between">
-                <label htmlFor={id} className="text-sm font-medium text-gray-300">
-                    Scan Intensity
-                </label>
-                <div className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider border ${activeDetails.color}`}>
-                    {activeDetails.label} Mode
-                </div>
-            </div>
+        <div className="space-y-6">
+            <div className="flex gap-4">
+                {intensityLevels.map((level) => {
+                    const isActive = value === level.id;
+                    return (
+                        <button
+                            key={level.id}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => onChange(level.id)}
+                            className={cn(
+                                "flex-1 p-5 rounded-sm border transition-all duration-500 relative overflow-hidden group",
+                                isActive
+                                    ? cn("bg-card-surface border-primary/50 shadow-2xl", level.color.replace('bg-', 'text-'))
+                                    : "bg-muted/5 border-card-border text-muted-foreground hover:border-primary/30"
+                            )}
+                        >
+                            {/* Active Marker Bar */}
+                            <div className={cn(
+                                "absolute top-0 left-0 w-full h-[2px] transition-all duration-700",
+                                isActive ? level.color : "bg-transparent"
+                            )} />
 
-            <div className="relative pt-6 pb-2">
-                {/* Track */}
-                <div className="absolute top-1/2 left-0 right-0 h-1 bg-gray-800 rounded-full -translate-y-1/2" />
-
-                {/* Fill */}
-                <div
-                    className="absolute top-1/2 left-0 h-1 bg-gradient-to-r from-blue-500 via-orange-500 to-red-500 rounded-full -translate-y-1/2 transition-all duration-300"
-                    style={{ width: `${(currentIndex / (intensities.length - 1)) * 100}%` }}
-                />
-
-                {/* Steps */}
-                <div className="relative flex justify-between">
-                    {intensities.map((intensity, idx) => {
-                        const isActive = idx <= currentIndex;
-                        const isSelected = idx === currentIndex;
-                        const Icon = intensity.icon;
-
-                        return (
-                            <button
-                                type="button"
-                                key={intensity.value}
-                                disabled={disabled}
-                                onClick={() => onChange(intensity.value)}
-                                className={`
-                                    relative flex flex-col items-center gap-2 group outline-none
-                                    ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}
-                                `}
-                            >
-                                <div className={`
-                                    w-8 h-8 rounded-full flex items-center justify-center border transition-all duration-300 z-10
-                                    ${isActive
-                                        ? "bg-gray-900 border-gray-600 scale-110 shadow-[0_0_10px_rgba(255,255,255,0.1)]"
-                                        : "bg-gray-900 border-gray-800 text-gray-600"}
-                                    ${isSelected ? "ring-2 ring-blue-500 ring-offset-2 ring-offset-gray-900 !border-blue-500" : ""}
-                                `}>
-                                    <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-gray-600"}`} />
+                            <div className="flex flex-col items-start gap-4">
+                                <div className="flex items-center justify-between w-full">
+                                    <span className={cn(
+                                        "text-xs font-bold transition-colors",
+                                        isActive ? "text-foreground" : "text-muted-foreground"
+                                    )}>
+                                        {level.label}
+                                    </span>
+                                    <div className={cn(
+                                        "w-2 h-2 rounded-full transition-all duration-500",
+                                        isActive ? cn(level.color, "animate-prism-glow scale-110") : "bg-muted scale-75"
+                                    )} />
                                 </div>
-                                <span className={`
-                                    text-[10px] font-bold uppercase tracking-wider transition-colors
-                                    ${isActive ? "text-gray-300" : "text-gray-600"}
-                                `}>
-                                    {intensity.label}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
+
+                                <p className="text-[10px] font-medium text-muted-foreground/60 group-hover:text-muted-foreground transition-colors">
+                                    {level.desc}
+                                </p>
+                            </div>
+
+                            {/* Selection Glitch Overlay */}
+                            {isActive && (
+                                <div className="absolute inset-0 bg-primary/5 pointer-events-none animate-pulse" />
+                            )}
+                        </button>
+                    );
+                })}
             </div>
 
-            <p className="text-xs text-gray-500 text-center font-mono">
-                {activeDetails.desc}
-            </p>
+            {/* Industrial Progress Bar Background */}
+            <div className="relative h-1.5 w-full bg-card-border rounded-sm overflow-hidden flex">
+                {intensityLevels.map((level, idx) => (
+                    <div
+                        key={level.id}
+                        className={cn(
+                            "h-full flex-1 transition-all duration-1000",
+                            currentIndex >= idx ? level.color : "bg-transparent"
+                        )}
+                    />
+                ))}
+                <div className="absolute inset-0 bg-[url('/scanline.png')] opacity-10 animate-scan-fast pointer-events-none" />
+            </div>
+
+
         </div>
     );
 }

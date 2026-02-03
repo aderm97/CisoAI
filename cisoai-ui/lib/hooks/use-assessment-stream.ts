@@ -29,6 +29,7 @@ export function useAssessmentStream(
         currentPhase,
         currentTask,
         error,
+        liveStream,
         setConnected,
         setExecuting,
         setError,
@@ -39,13 +40,17 @@ export function useAssessmentStream(
         handleFindingDiscovered,
         handleApprovalRequired,
         handleFeedItem,
-        handleConsoleLog,
         handleInitAck,
         handleAssessmentCompleted,
         handleHeartbeat,
         handleSubproblemStarted,
         handleSubproblemCompleted,
         handleProcessingUpdate,
+        handleAgentThinking,
+        handleAgentToolCall,
+        handleAgentToolOutput,
+        handleAgentStreaming,
+        addLiveStreamEntry,
         setLastHeartbeat,
         addLog,
         reset,
@@ -61,8 +66,9 @@ export function useAssessmentStream(
             eventSourceRef.current.close();
         }
 
-        const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-        const url = new URL(`${baseUrl}/api/assessment/execute/${planId}`);
+        // Use the Next.js proxy route which adds auth headers from session cookie
+        // The proxy is at /api/proxy/... and forwards to the backend
+        const url = new URL(`/api/proxy/assessment/execute/${planId}`, window.location.origin);
         if (options.scanIntensity) {
             url.searchParams.append('intensity', options.scanIntensity);
         }
@@ -143,9 +149,47 @@ export function useAssessmentStream(
             handleFeedItem(item);
         });
 
-        eventSource.addEventListener("live:console", (e) => {
-            const log = JSON.parse(e.data);
-            handleConsoleLog(log);
+        // Intel stream events - agent thinking/reasoning
+        eventSource.addEventListener("agent:thinking", (e) => {
+            const data = JSON.parse(e.data);
+            handleAgentThinking(data);
+        });
+
+        eventSource.addEventListener("agent:tool_call", (e) => {
+            const data = JSON.parse(e.data);
+            handleAgentToolCall(data);
+        });
+
+        eventSource.addEventListener("agent:tool_output", (e) => {
+            const data = JSON.parse(e.data);
+            handleAgentToolOutput(data);
+        });
+
+        eventSource.addEventListener("agent:reasoning", (e) => {
+            const data = JSON.parse(e.data);
+            addLiveStreamEntry({
+                type: "reasoning",
+                content: data.message || data.reasoning || "Analyzing...",
+            });
+        });
+
+        // Agent streaming - real-time text chunks from Claude
+        eventSource.addEventListener("agent:streaming", (e) => {
+            const data = JSON.parse(e.data);
+            handleAgentStreaming(data);
+        });
+
+        // Legacy event handlers (deprecated, for backward compatibility during rolling deployments)
+        // These map old event names to new handlers - remove in v2.6
+        eventSource.addEventListener("task:started", (e) => {
+            const data = JSON.parse(e.data);
+            // Map legacy task:started to handleTaskStarted for execution log
+            handleTaskStarted(data);
+        });
+
+        eventSource.addEventListener("task:completed", (e) => {
+            const data = JSON.parse(e.data);
+            handleTaskCompleted(data);
         });
 
         eventSource.addEventListener("approval:required", (e) => {
@@ -174,8 +218,19 @@ export function useAssessmentStream(
             if (e.data) {
                 try {
                     const data = JSON.parse(e.data);
-                    setError(data.message || "Execution error");
-                    addLog("error", data.message || "Execution error");
+                    // Extract error message from various possible formats
+                    let errorMessage = "Execution error";
+                    if (typeof data.message === "string") {
+                        errorMessage = data.message;
+                    } else if (typeof data.error === "string") {
+                        errorMessage = data.error;
+                    } else if (data.message && typeof data.message === "object") {
+                        errorMessage = JSON.stringify(data.message);
+                    } else if (data.error && typeof data.error === "object") {
+                        errorMessage = JSON.stringify(data.error);
+                    }
+                    setError(errorMessage);
+                    addLog("error", errorMessage);
                 } catch (err) {
                     console.error("Failed to parse error event data:", e.data);
                 }

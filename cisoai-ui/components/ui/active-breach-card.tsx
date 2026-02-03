@@ -35,10 +35,10 @@ export function ActiveBreachCard({ breach = defaultBreach, className }: ActiveBr
   }, []);
 
   const getSeverityLabel = (severity: number) => {
-    if (severity >= 4) return { label: "CRITICAL", color: "text-[#FF8B8B]" };
-    if (severity >= 3) return { label: "HIGH", color: "text-[#f59e0b]" };
-    if (severity >= 2) return { label: "MEDIUM", color: "text-[#C3C4FF]" };
-    return { label: "LOW", color: "text-[#B7E4C7]" };
+    if (severity >= 4) return { label: "Critical Exposure", color: "text-siren" };
+    if (severity >= 3) return { label: "High Priority", color: "text-amber-500" };
+    if (severity >= 2) return { label: "Medium Risk", color: "text-electric" };
+    return { label: "Low Severity", color: "text-neon" };
   };
 
   const { label, color } = getSeverityLabel(breach.severity);
@@ -56,29 +56,32 @@ export function ActiveBreachCard({ breach = defaultBreach, className }: ActiveBr
   return (
     <div
       className={cn(
-        "war-room-card p-6 relative overflow-hidden",
-        breach.severity >= 4 && "coral-glow",
+        "bg-card-surface border border-card-border p-6 rounded-sm relative overflow-hidden shadow-2xl transition-all",
+        breach.severity >= 4 && "border-siren/50 siren-glow",
         className
       )}
     >
-      {/* Animated background effect for critical */}
+      {/* Precision Grid Overlay */}
+      <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-[0.03] pointer-events-none" />
+
+      {/* Animated warning beam for critical */}
       {breach.severity >= 4 && (
-        <div className="absolute inset-0 bg-gradient-to-br from-[#FF8B8B]/5 to-transparent pointer-events-none animate-pulse" />
+        <div className="absolute top-0 left-0 w-full h-[1px] bg-siren animate-scan-fast pointer-events-none" />
       )}
 
       <div className="relative z-10">
         {/* Header */}
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className={cn("text-xs font-bold tracking-wider", color)}>{label}</span>
+        <div className="flex items-start justify-between mb-6">
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <span className={cn("text-[11px] font-medium tracking-wide", color)}>{label}</span>
               {breach.cve && (
-                <span className="text-xs text-gray-500 font-mono bg-[#0A0B0D]/60 px-2 py-0.5 rounded-full">
+                <span className="text-[9px] text-muted-foreground font-mono font-bold bg-muted/20 px-2 py-0.5 rounded-[1px] border border-card-border">
                   {breach.cve}
                 </span>
               )}
             </div>
-            <h3 className="text-xl font-bold text-gray-100 leading-tight">{breach.title}</h3>
+            <h3 className="text-xl font-bold text-foreground tracking-tight leading-none italic">{breach.title}</h3>
           </div>
           <SeverityDots score={breach.severity} />
         </div>
@@ -86,27 +89,28 @@ export function ActiveBreachCard({ breach = defaultBreach, className }: ActiveBr
         {/* Description */}
         <p className="text-sm text-gray-400 leading-relaxed mb-4">{breach.description}</p>
 
-        {/* Details */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-gray-500">Affected Asset</span>
-            <span className="text-gray-300 font-mono">{breach.affectedAsset}</span>
+        {/* Details - High Density */}
+        <div className="space-y-2 border-t border-card-border pt-4 mt-6">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-muted-foreground/80">Target Asset</span>
+            <span className="text-[13px] text-electric font-medium">{breach.affectedAsset}</span>
           </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-gray-500">Discovered</span>
-            <span className="text-gray-300">{timeAgo(breach.discoveredAt)}</span>
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-muted-foreground/80">Discovered</span>
+            <span className="text-[13px] text-foreground font-medium">{timeAgo(breach.discoveredAt)}</span>
           </div>
         </div>
 
         {/* Action Button */}
         <button
           className={cn(
-            "mt-5 w-full py-3 rounded-2xl font-medium text-sm transition-all duration-300",
-            "bg-[#FF8B8B]/10 text-[#FF8B8B] border border-[#FF8B8B]/30",
-            "hover:bg-[#FF8B8B]/20 hover:border-[#FF8B8B]/50 hover:shadow-lg hover:shadow-[#FF8B8B]/20"
+            "mt-6 w-full py-3 rounded-[1px] font-bold text-[11px] transition-all duration-300",
+            breach.severity >= 4
+              ? "bg-siren/10 text-siren border border-siren/30 hover:bg-siren/20 hover:border-siren/60"
+              : "bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 hover:border-primary/60"
           )}
         >
-          Investigate Breach
+          Initialize Response Protocol
         </button>
       </div>
     </div>

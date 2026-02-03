@@ -1,4 +1,0 @@
-# Nmap 7.93 scan initiated Sun Dec 28 14:18:50 2025 as: nmap -sV -sC -oA testphp_nmap_scan -p 1-65535 http://testphp.vulnweb.com
-Unable to split netmask from target expression: "http://testphp.vulnweb.com"
-WARNING: No targets were specified, so 0 hosts scanned.
-# Nmap done at Sun Dec 28 14:18:55 2025 -- 0 IP addresses (0 hosts up) scanned in 5.06 seconds

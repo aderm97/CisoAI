@@ -15,9 +15,21 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAssessmentStore } from "@/lib/stores/assessment-store";
 import { formatDistanceToNow } from "date-fns";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { authFetch } from "@/lib/api-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
+// TypeScript interface for type safety
+interface FeedItem {
+    id: string;
+    type: string;
+    title: string;
+    description: string;
+    department?: string;
+    impact: string;
+    createdAt: string;
+}
 
 const getFeedIcon = (type: string) => {
     switch (type.toUpperCase()) {
@@ -51,12 +63,15 @@ const getFeedBg = (type: string) => {
 
 export function SecurityFeed() {
     const { feedItems, setFeedItems } = useAssessmentStore();
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        fetch(`${API_URL}/api/feed`)
+        setLoading(true);
+        authFetch('/api/feed', { waitForSession: false })
             .then(res => res.json())
             .then(data => setFeedItems(data))
-            .catch(err => console.error("Failed to fetch feed:", err));
+            .catch(err => console.error("Failed to fetch feed:", err))
+            .finally(() => setLoading(false));
     }, [setFeedItems]);
 
     // If no items, show a placeholder or the last few mocked ones for aesthetics
@@ -70,19 +85,41 @@ export function SecurityFeed() {
                         <Rss className="h-4 w-4" />
                     </div>
                     <div>
-                        <h3 className="text-sm font-bold text-foreground leading-none uppercase tracking-widest">Global Security Feed</h3>
-                        <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-tighter mt-1">Inter-Departmental Live Logic</p>
+                        <h3 className="text-sm font-bold text-foreground leading-none">Global Security Feed</h3>
+                        <p className="text-[11px] text-muted-foreground font-medium mt-1">Inter-departmental live logic</p>
                     </div>
                 </div>
                 <div className="flex h-2 w-2 rounded-full bg-emerald animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
             </div>
 
-            <div className="flex-1 overflow-y-auto scrollbar-hidden p-4 space-y-4">
+            <div className="flex-1 overflow-y-auto scrollbar-hidden p-4 space-y-4" aria-busy={loading} aria-label="Security feed">
                 <AnimatePresence initial={false}>
-                    {displayItems.length === 0 ? (
+                    {loading ? (
+                        // Skeleton loading state
+                        [...Array(4)].map((_, i) => (
+                            <div key={i} className="p-4 rounded-xl border border-border/50 bg-muted/5 animate-pulse">
+                                <div className="flex gap-4">
+                                    <div className="flex h-10 w-10 shrink-0 rounded-lg bg-muted" />
+                                    <div className="flex-1 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <div className="h-3 w-16 bg-muted rounded" />
+                                            <div className="h-3 w-12 bg-muted rounded" />
+                                        </div>
+                                        <div className="h-4 w-3/4 bg-muted rounded" />
+                                        <div className="h-3 w-full bg-muted rounded" />
+                                        <div className="flex items-center gap-4 pt-2">
+                                            <div className="h-3 w-8 bg-muted rounded" />
+                                            <div className="h-3 w-12 bg-muted rounded" />
+                                            <div className="ml-auto h-4 w-16 bg-muted rounded" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ))
+                    ) : displayItems.length === 0 ? (
                         <div className="h-full flex flex-col items-center justify-center text-center p-8 opacity-50">
                             <AlertCircle className="h-8 w-8 text-muted-foreground mb-2" />
-                            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Waiting for Live Feed...</p>
+                            <p className="text-xs font-bold text-muted-foreground">Waiting for Live Feed...</p>
                             <p className="text-[10px] text-muted-foreground mt-1">Start an assessment to see activity</p>
                         </div>
                     ) : (
@@ -105,7 +142,7 @@ export function SecurityFeed() {
                                         </div>
                                         <div className="flex-1 space-y-1">
                                             <div className="flex items-center justify-between">
-                                                <span className={cn("text-[9px] font-black uppercase tracking-widest", color)}>
+                                                <span className={cn("text-[11px] font-bold", color)}>
                                                     {item.department || "System"}
                                                 </span>
                                                 <span className="text-[10px] text-muted-foreground font-medium">
@@ -124,7 +161,7 @@ export function SecurityFeed() {
                                                 </div>
                                                 <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-bold hover:text-foreground transition-colors">
                                                     <Share2 className="h-3 w-3" />
-                                                    <span>PIVOT</span>
+                                                    <span>Pivot</span>
                                                 </div>
                                                 <div className={cn(
                                                     "ml-auto text-[9px] font-black px-1.5 py-0.5 rounded border",
@@ -145,7 +182,7 @@ export function SecurityFeed() {
             </div>
 
             <div className="p-3 bg-muted/10 border-t border-border/50">
-                <button className="w-full py-2 rounded-lg bg-primary/10 border border-primary/30 text-[10px] font-bold text-primary uppercase tracking-widest hover:bg-primary/20 transition-all">
+                <button className="w-full py-2 rounded-lg bg-primary/10 border border-primary/30 text-[10px] font-bold text-primary hover:bg-primary/20 transition-all">
                     View All Intelligence
                 </button>
             </div>

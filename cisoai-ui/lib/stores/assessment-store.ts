@@ -1,7 +1,11 @@
 /**
  * Assessment Store - Zustand state management
  * 
- * Manages real-time assessment state with SSE events
+ * Manages real-time ASSESSMENT EXECUTION state with SSE events.
+ * This store is scoped to assessment operations only.
+ * 
+ * NOTE: Console/Intel operations use a separate store (console-store.ts)
+ * to prevent data leakage between Console and Assessment views.
  */
 
 import { create } from "zustand";
@@ -43,6 +47,22 @@ export interface FeedItem {
   metadata?: any;
 }
 
+/**
+ * Intel-style live stream entry for real-time AI thinking/reasoning display
+ */
+export interface LiveStreamEntry {
+  id: string;
+  type: "thinking" | "reasoning" | "tool_call" | "tool_output" | "phase_transition" | "insight";
+  content: string;
+  timestamp: string;
+  metadata?: {
+    toolName?: string;
+    duration?: number;
+    phaseIndex?: number;
+    phaseName?: string;
+  };
+}
+
 export interface AssessmentState {
   // Connection state
   isConnected: boolean;
@@ -62,8 +82,9 @@ export interface AssessmentState {
   pendingApprovals: ApprovalRequest[];
   executionLogs: ExecutionLog[];
   feedItems: FeedItem[];
-  consoleLogs: { type: "info" | "err" | "output"; text: string; timestamp: string }[];
+  liveStream: LiveStreamEntry[]; // Intel-style real-time stream
   lastHeartbeat: number | null;
+  activeViewers: any[];
 
   // Actions
   setAssessments: (assessments: Assessment[]) => void;
@@ -85,9 +106,15 @@ export interface AssessmentState {
   handleApprovalResolved: (approvalId: string) => void;
   handleFeedItem: (item: FeedItem) => void;
   setFeedItems: (items: FeedItem[]) => void;
-  handleConsoleLog: (log: { type: "info" | "err" | "output"; text: string }) => void;
   handleInitAck: (data: any) => void;
   handleAssessmentCompleted: (data: any) => void;
+
+  // Intel stream handlers
+  addLiveStreamEntry: (entry: Omit<LiveStreamEntry, "id" | "timestamp">) => void;
+  handleAgentThinking: (data: { message: string }) => void;
+  handleAgentToolCall: (data: { toolName?: string; tool?: string; args?: unknown }) => void;
+  handleAgentToolOutput: (data: { toolName?: string; tool?: string; output: unknown; duration?: number }) => void;
+  handleAgentStreaming: (data: { chunk: string }) => void;
 
   // Heartbeat handlers
   handleHeartbeat: (data: any) => void;
@@ -95,6 +122,10 @@ export interface AssessmentState {
   handleSubproblemCompleted: (data: any) => void;
   handleProcessingUpdate: (data: any) => void;
   setLastHeartbeat: (ts: number) => void;
+
+  // Presence handlers
+  handlePresenceSync: (viewers: any[]) => void;
+  handlePresenceUpdate: (event: { type: "joined" | "left", user?: any, userId?: string }) => void;
 
   // Utilities
   addLog: (type: ExecutionLog["type"], message: string, data?: unknown) => void;
@@ -120,8 +151,9 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
   pendingApprovals: [],
   executionLogs: [],
   feedItems: [],
-  consoleLogs: [],
+  liveStream: [],
   lastHeartbeat: null,
+  activeViewers: [],
 
   // Setters
   setAssessments: (assessments) => set({ assessments }),
@@ -144,9 +176,14 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
   },
 
   handleTaskStarted: (data) => {
-    const taskName = data.message || data.taskName || data.toolName || data.name || data.task?.name || "Running task...";
-    set({ currentTask: taskName });
-    get().addLog("task", taskName, data);
+    // Ensure we always get a string value
+    let taskName = data.message || data.taskName || data.toolName || data.name || data.task?.name || "Running task...";
+    // Safety check: if taskName is an object, stringify it
+    if (typeof taskName === "object" && taskName !== null) {
+      taskName = JSON.stringify(taskName);
+    }
+    set({ currentTask: String(taskName) });
+    get().addLog("task", String(taskName), data);
   },
 
   handleTaskCompleted: (data) => {
@@ -157,7 +194,11 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
 
   handleFindingDiscovered: (finding: any) => {
     set((state) => ({ findings: [...state.findings, finding] }));
-    const logMsg = finding.message || `[RESULT]: Found finding - ${finding.title}`;
+    // Ensure title is a string for the log message
+    const title = typeof finding.title === "string" ? finding.title :
+      (finding.title ? JSON.stringify(finding.title) : "Unknown Finding");
+    const logMsg = typeof finding.message === "string" ? finding.message :
+      `[RESULT]: Found finding - ${title}`;
     get().addLog(
       "finding",
       logMsg,
@@ -192,17 +233,91 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
     set({ feedItems: items.slice(0, 50) });
   },
 
-  handleConsoleLog: (log) => {
-    set((state) => ({
-      consoleLogs: [...state.consoleLogs.slice(-199), { ...log, timestamp: new Date().toISOString() }],
-    }));
-  },
-
   handleInitAck: (data) => {
     if (data.sessionId) {
       set({ sessionId: data.sessionId });
     }
     get().addLog("info", data.message || "Connected to operational environment");
+    // Also add to live stream
+    get().addLiveStreamEntry({
+      type: "insight",
+      content: data.message || "Connected to assessment environment",
+    });
+  },
+
+  // Intel stream handlers
+  addLiveStreamEntry: (entry) => {
+    const newEntry: LiveStreamEntry = {
+      id: crypto.randomUUID(),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    };
+    set((state) => ({
+      liveStream: [...state.liveStream.slice(-149), newEntry],
+    }));
+  },
+
+  handleAgentThinking: (data) => {
+    get().addLiveStreamEntry({
+      type: "thinking",
+      content: data.message || "Processing...",
+    });
+    set({ currentTask: data.message || "Thinking..." });
+  },
+
+  handleAgentToolCall: (data) => {
+    const name = data.tool || data.toolName || "Unknown Tool";
+    get().addLiveStreamEntry({
+      type: "tool_call",
+      content: `Executing: ${name}`,
+      metadata: { toolName: name },
+    });
+    set({ currentTask: `Running ${name}...` });
+  },
+
+  handleAgentToolOutput: (data) => {
+    const name = data.tool || data.toolName || "Unknown Tool";
+    let outputText: string;
+
+    // Handle different output structures
+    if (typeof data.output === "string") {
+      outputText = data.output;
+    } else if (data.output && typeof data.output === "object") {
+      const out = data.output as any;
+      // Check if it's a ToolOutput wrapper with .data property
+      if (out.data && typeof out.data === "object") {
+        const inner = out.data;
+        outputText = inner.stdout || inner.stderr || inner.message || JSON.stringify(inner);
+      }
+      // Direct SpawnResult or similar
+      else if (out.stdout || out.stderr || out.error) {
+        outputText = out.stdout || out.stderr || out.error;
+      }
+      // Fallback
+      else {
+        outputText = JSON.stringify(out);
+      }
+    } else {
+      outputText = String(data.output);
+    }
+
+    // Clean up output (remove trailing newlines, limit length)
+    if (outputText.length > 500) outputText = outputText.slice(0, 500) + "...";
+
+    get().addLiveStreamEntry({
+      type: "tool_output",
+      content: outputText,
+      metadata: { toolName: name, duration: data.duration },
+    });
+    set({ currentTask: null });
+  },
+
+  handleAgentStreaming: (data) => {
+    // Append streaming chunk to live stream as reasoning entry
+    get().addLiveStreamEntry({
+      type: "reasoning",
+      content: data.chunk,
+    });
   },
 
   handleAssessmentCompleted: (data) => {
@@ -256,10 +371,31 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
   },
 
   handleProcessingUpdate: (data) => {
-    set({ currentTask: data.status });
+    // Ensure status is always a string
+    const status = typeof data.status === "string" ? data.status :
+      (data.status ? JSON.stringify(data.status) : data.message || "Processing...");
+    set({ currentTask: status });
   },
 
   setLastHeartbeat: (ts) => set({ lastHeartbeat: ts }),
+
+  // Presence Implementation
+  handlePresenceSync: (viewers) => {
+    set({ activeViewers: viewers });
+  },
+
+  handlePresenceUpdate: (event) => {
+    set((state) => {
+      if (event.type === "joined" && event.user) {
+        // Prevent duplicates
+        if (state.activeViewers.some(v => v.id === event.user.id)) return state;
+        return { activeViewers: [...state.activeViewers, event.user] };
+      } else if (event.type === "left" && event.userId) {
+        return { activeViewers: state.activeViewers.filter(v => v.id !== event.userId) };
+      }
+      return state;
+    });
+  },
 
   reset: () =>
     set({
@@ -275,7 +411,7 @@ export const useAssessmentStore = create<AssessmentState>()((set, get) => ({
       pendingApprovals: [],
       executionLogs: [],
       feedItems: [],
-      consoleLogs: [],
+      liveStream: [],
       lastHeartbeat: null,
     }),
 }));

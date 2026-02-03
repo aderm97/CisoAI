@@ -12,33 +12,33 @@ export function GlobalRiskGauge() {
     const score = 72; // Out of 100
 
     return (
-        <div className="flex flex-col items-center justify-center p-6 glass rounded-2xl h-full relative overflow-hidden group">
-            {/* Background Glow */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-primary/20 blur-[60px] rounded-full group-hover:bg-primary/30 transition-all duration-700" />
+        <div className="flex flex-col items-center justify-center p-8 bg-card-surface border border-card-border rounded-sm h-full relative overflow-hidden group">
+            {/* Prismatic Overlay */}
+            <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-primary/30 to-transparent" />
+            <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-[0.02] pointer-events-none" />
 
-            <div className="text-center mb-4 z-10">
-                <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Global Risk Score</h3>
-                <p className="text-2xl font-black text-foreground mt-1">CRITICAL</p>
+            <div className="text-center mb-8 z-10">
+                <h3 className="text-[13px] font-bold text-muted-foreground mb-2">Org Threat Index</h3>
+                <p className="text-3xl font-bold text-siren tracking-tight siren-glow animate-pulse">Critical State</p>
             </div>
 
-            <div className="h-[240px] w-full z-10">
+            <div className="h-[220px] w-full z-10 relative">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                         <Pie
                             data={data}
                             cx="50%"
                             cy="50%"
-                            innerRadius={70}
-                            outerRadius={90}
-                            startAngle={225}
-                            endAngle={-45}
+                            innerRadius={75}
+                            outerRadius={95}
+                            startAngle={210}
+                            endAngle={-30}
                             paddingAngle={0}
                             dataKey="value"
                             stroke="none"
-                            cornerRadius={10}
                         >
-                            <Cell fill="#ef4444" className="filter drop-shadow-[0_0_8px_rgba(239,68,68,0.5)]" />
-                            <Cell fill="#1e293b" />
+                            <Cell fill="var(--siren)" className="opacity-80" />
+                            <Cell fill="rgba(255,255,255,0.03)" />
                             <Label
                                 content={({ viewBox }) => {
                                     if (viewBox && "cx" in viewBox && "cy" in viewBox) {
@@ -52,16 +52,16 @@ export function GlobalRiskGauge() {
                                                 <tspan
                                                     x={viewBox.cx}
                                                     y={viewBox.cy}
-                                                    className="fill-foreground text-5xl font-black tracking-tighter"
+                                                    className="fill-foreground text-6xl font-black tracking-tighter italic"
                                                 >
                                                     {score}
                                                 </tspan>
                                                 <tspan
                                                     x={viewBox.cx}
-                                                    y={(viewBox.cy || 0) + 30}
-                                                    className="fill-muted-foreground text-[10px] font-bold uppercase"
+                                                    y={(viewBox.cy || 0) + 35}
+                                                    className="fill-muted-foreground/40 text-[9px] font-black uppercase tracking-widest font-mono"
                                                 >
-                                                    Index High
+                                                    /100 Vector
                                                 </tspan>
                                             </text>
                                         );
@@ -71,18 +71,23 @@ export function GlobalRiskGauge() {
                         </Pie>
                     </PieChart>
                 </ResponsiveContainer>
+
+                {/* Visual Gauge Accents */}
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-20">
+                    <div className="size-[170px] border border-dashed border-card-border rounded-full" />
+                </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 w-full mt-4 z-10">
-                <div className="flex flex-col items-center p-3 rounded-xl bg-muted/20 border border-border/50">
-                    <ShieldAlert className="h-4 w-4 text-crimson mb-1" />
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase">Threats</span>
-                    <span className="text-sm font-bold">14 Active</span>
+            <div className="grid grid-cols-2 gap-6 w-full mt-8 z-10">
+                <div className="flex flex-col items-center p-4 bg-muted/5 border border-card-border/50 rounded-sm group/item hover:border-siren/30 transition-colors">
+                    <ShieldAlert className="h-5 w-5 text-siren mb-3 opacity-60 group-hover/item:opacity-100 transition-opacity" />
+                    <span className="text-[11px] font-medium text-muted-foreground/80 mb-1">Active Vectors</span>
+                    <span className="text-xl font-bold">14 Exp</span>
                 </div>
-                <div className="flex flex-col items-center p-3 rounded-xl bg-muted/20 border border-border/50">
-                    <ShieldCheck className="h-4 w-4 text-emerald mb-1" />
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase">Hardening</span>
-                    <span className="text-sm font-bold">82% Verified</span>
+                <div className="flex flex-col items-center p-4 bg-muted/5 border border-card-border/50 rounded-sm group/item hover:border-neon/30 transition-colors">
+                    <ShieldCheck className="h-5 w-5 text-neon mb-3 opacity-60 group-hover/item:opacity-100 transition-opacity" />
+                    <span className="text-[11px] font-medium text-muted-foreground/80 mb-1">Hardening Ratio</span>
+                    <span className="text-xl font-bold">82% Def</span>
                 </div>
             </div>
         </div>

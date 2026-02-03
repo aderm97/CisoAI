@@ -1,13 +1,13 @@
 services:
   postgres:
     image: postgres:15-alpine
-    container_name: tygr-db
+    container_name: tygr-db-v2
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-tygr}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tygr_secure_pass}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-tygr}
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -33,7 +33,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: tygr-redis
+    container_name: tygr-redis-v2
     ports:
       - "6380:6379"
     healthcheck:
@@ -55,71 +55,101 @@ services:
           cpus: '0.1'
 
   api:
-    build: .
-    container_name: tygr-api
+    build:
+      context: .
+    container_name: tygr-api-v2
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-cisoai}:${POSTGRES_PASSWORD:-cisoai_secure_pass}@postgres:5432/${POSTGRES_DB:-cisoai}?schema=public"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-tygr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tygr}?schema=public&connection_limit=20&pool_timeout=10"
       REDIS_URL: "redis://redis:6379"
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      AUTH_SECRET: ${AUTH_SECRET}
+      PINECONE_API_KEY: ${PINECONE_API_KEY}
+      KIMI_API_KEY: ${KIMI_API_KEY}
+      KIMI_BASE_URL: ${KIMI_BASE_URL}
+      KIMI_MODEL: ${KIMI_MODEL}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY}
+      CEREBRAS_MODEL: ${CEREBRAS_MODEL}
       PORT: 3001
     ports:
       - "3001:3001"
-    command: [ "npm", "run", "server" ]
-    cap_drop:
-      - ALL
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock # For workspace orchestration
+    command: [ "npm", "start" ]
     security_opt:
       - no-new-privileges:true
-    read_only: true
-    tmpfs:
-      - /tmp
     deploy:
       resources:
         limits:
-          memory: 512M
-          cpus: '0.5'
+          memory: 1024M
+          cpus: '1.0'
 
   worker:
-    build: .
-    container_name: tygr-worker
+    build:
+      context: .
+    container_name: tygr-worker-v2
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-cisoai}:${POSTGRES_PASSWORD:-cisoai_secure_pass}@postgres:5432/${POSTGRES_DB:-cisoai}?schema=public"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-tygr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tygr}?schema=public&connection_limit=20&pool_timeout=10"
       REDIS_URL: "redis://redis:6379"
       REDIS_HOST: "redis"
       REDIS_PORT: "6379"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      AUTH_SECRET: ${AUTH_SECRET}
+      PINECONE_API_KEY: ${PINECONE_API_KEY}
+      KIMI_API_KEY: ${KIMI_API_KEY}
+      KIMI_BASE_URL: ${KIMI_BASE_URL}
+      KIMI_MODEL: ${KIMI_MODEL}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY}
+      CEREBRAS_MODEL: ${CEREBRAS_MODEL}
+      # Tools are now pre-installed in the Docker image (pimp-my-kali style)
+      # No runtime installation needed - scans start immediately
     command: [ "npm", "run", "worker" ]
     cap_drop:
       - ALL
+    cap_add:
+      # Required for tool installation and execution
+      - NET_RAW # For nmap, ping
+      - NET_ADMIN # For network scanning
     security_opt:
       - no-new-privileges:true
-    read_only: true
+    # Removed read_only to allow tool installation
     tmpfs:
-      - /tmp
+      - /tmp:size=500M
+    volumes:
+      # Persist installed tools across restarts
+      - worker_tools:/home/cisoai/go/bin
+      - worker_pip:/home/cisoai/.local
     deploy:
       resources:
         limits:
-          memory: 512M
-          cpus: '0.5'
+          memory: 2048M # Increased for security tools
+          cpus: '1.0'
 
   ui:
-    build: ./cisoai-ui
-    container_name: tygr-ui
+    build:
+      context: ./cisoai-ui
+      args:
+        AUTH_SECRET: ${AUTH_SECRET}
+    container_name: tygr-ui-v2
     depends_on:
       - api
     environment:
-      NEXT_PUBLIC_API_URL: "http://localhost:3001"
+      NEXT_PUBLIC_API_URL: "http://api:3001"
+      AUTH_SECRET: ${AUTH_SECRET}
+      AUTH_TRUST_HOST: "true"
+      AUTH_MODE: "demo"
+      API_URL: "http://api:3001"
     ports:
       - "3000:3000"
     cap_drop:
@@ -137,34 +167,63 @@ services:
           cpus: '0.25'
 
   console-shell:
+    image: cisoai-workspace:latest
     build:
       context: .
       dockerfile: Dockerfile.shell
-    container_name: tygr-shell
+    container_name: tygr-shell-v2
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-cisoai}:${POSTGRES_PASSWORD:-cisoai_secure_pass}@postgres:5432/${POSTGRES_DB:-cisoai}?schema=public"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-tygr}:${POSTGRES_PASSWORD:-tygr_secure_pass}@postgres:5432/${POSTGRES_DB:-tygr}?schema=public"
       REDIS_URL: "redis://redis:6379"
       API_URL: "http://api:3001"
       NODE_PATH: "/usr/local/lib/node_modules"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      KIMI_API_KEY: ${KIMI_API_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
     ports:
-      - "8080:8080"
-    security_opt:
-      - no-new-privileges:true
-    read_only: true
+      - "8888:8080"
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    # security_opt:
+    #   - no-new-privileges:true
+    # read_only: true # Disabled to allow tool installation via apt
     tmpfs:
       - /tmp
       - /run
-      - /home/tygr:uid=1000,gid=1000
+    volumes:
+      - ./.agent/skills:/app/.agent/skills:ro
     deploy:
       resources:
         limits:
           memory: 1024M
           cpus: '1.0'
 
+  # Security Scanner Service (Kali Linux with tools)
+  scanner:
+    image: kalilinux/kali-rolling
+    container_name: tygr-scanner-v2
+    command: [ "tail", "-f", "/dev/null" ]
+    volumes:
+      - /tmp/scanner-output:/output
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
+          cpus: '1.0'
+
 volumes:
   postgres_data:
+  worker_tools:
+  worker_pip:

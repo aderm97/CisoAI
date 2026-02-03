@@ -1,3 +1,4 @@
+
 node_modules
 dist
 .next
@@ -5,6 +6,31 @@ dist
 .env
 *.log
 docker-compose.override.yml
-cisoai-ui/node_modules
-cisoai-ui/.next
-cisoai-ui/out
+# Exclude UI source code (built separately with its own context)
+cisoai-ui
+
+# Exclude potential problematic folders implicated in build error
+# Exclude potential problematic folders implicated in build error
+tygr-agent-oss
+venv
+**/venv
+**/.venv
+python_env
+
+# Large build artifacts
+**/target
+legacy/archive
+legacy/logs
+legacy/tests
+crates
+
+# Large binaries
+*.7z
+*.zip
+*.tar.gz
+*.iso
+*.bin
+*.exe
+*.dll
+*.node
+

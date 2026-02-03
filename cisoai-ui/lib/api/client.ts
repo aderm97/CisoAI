@@ -1,4 +1,7 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+// Use proxy route for browser-side requests to handle auth token injection
+const API_BASE_URL = typeof window !== 'undefined'
+  ? '/api/proxy'  // Browser: route through proxy which adds auth header
+  : (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001");  // Server: direct call
 
 class APIClient {
   private baseURL: string;
@@ -11,7 +14,17 @@ class APIClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const url = `${this.baseURL}${endpoint}`;
+    // For browser requests through proxy, endpoint should be like /assessment/plan (no /api prefix)
+    // For server requests, keep the /api prefix
+    let url: string;
+    if (typeof window !== 'undefined') {
+      // Browser: use proxy, remove /api prefix if present
+      const path = endpoint.startsWith('/api/') ? endpoint.slice(4) : endpoint;
+      url = `${this.baseURL}${path}`;
+    } else {
+      // Server: direct call with full path
+      url = `${this.baseURL}${endpoint}`;
+    }
 
     const config: RequestInit = {
       ...options,
