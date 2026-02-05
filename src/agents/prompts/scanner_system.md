@@ -43,6 +43,9 @@ For each vulnerability, document:
 
 When you discover a vulnerability, output it in this JSON format:
 
+> **CRITICAL**: Every finding MUST include structured evidence with request, response, and PoC.
+> Findings without complete evidence will be REJECTED.
+
 ```json
 {
     "finding": {
@@ -50,7 +53,11 @@ When you discover a vulnerability, output it in this JSON format:
         "severity": "critical",
         "affectedAsset": "https://example.com/login",
         "description": "The login form is vulnerable to SQL injection...",
-        "evidence": "[tool output here]",
+        "evidence": {
+            "request": "POST /login HTTP/1.1\nHost: example.com\nContent-Type: application/x-www-form-urlencoded\n\nusername=admin'--&password=test",
+            "response": "HTTP/1.1 302 Found\nLocation: /dashboard\n\nWelcome, admin!",
+            "poc": "curl -X POST 'https://example.com/login' -d \"username=admin'--&password=test\""
+        },
         "remediation": "Use parameterized queries...",
         "cwe": "CWE-89",
         "cvss": 9.8
