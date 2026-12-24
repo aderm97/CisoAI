@@ -1,0 +1,44 @@
+# CisoAI edge proxy. Caddy obtains and renews the Let's Encrypt certificate for
+# {$DOMAIN} automatically once its DNS A record points at this server.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# NextAuth (login, session, CSRF) and the UI's own proxy routes live in Next.js.
+	handle /api/auth/* {
+		reverse_proxy ui:3000
+	}
+	handle /api/proxy/* {
+		reverse_proxy ui:3000
+	}
+
+	# Backend REST API, including long-lived SSE assessment streams.
+	handle /api/* {
+		reverse_proxy api:3001 {
+			flush_interval -1
+		}
+	}
+
+	# Backend WebSockets (/ws/shell/:id, /ws/dashboard/:orgId).
+	handle /ws/* {
+		reverse_proxy api:3001
+	}
+
+	# Everything else is the Next.js app.
+	handle {
+		reverse_proxy ui:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+		-X-Powered-By
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

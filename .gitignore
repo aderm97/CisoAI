@@ -26,3 +26,6 @@ npm-debug.log*
 coverage/
 
 /generated/prisma
+
+# Rust build artifacts
+target/

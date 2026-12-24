@@ -1,0 +1,84 @@
+# Stage 1: Build security tools
+FROM golang:alpine AS tool-builder
+RUN apk add --no-cache git
+RUN go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+RUN go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest
+RUN go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+
+# Stage 2: Final image - Ubuntu with ttyd for WebSocket terminal
+FROM ubuntu:22.04
+
+# Avoid prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install base dependencies including ttyd
+RUN apt-get update && apt-get install -y \
+    curl \
+    wget \
+    git \
+    unzip \
+    jq \
+    nmap \
+    libcap2-bin \
+    libwebsockets-dev \
+    libjson-c-dev \
+    build-essential \
+    cmake \
+    && apt-get clean
+
+# Install ttyd (better than gotty, actively maintained)
+RUN wget https://github.com/tsl0922/ttyd/releases/download/1.7.4/ttyd.x86_64 -O /usr/local/bin/ttyd \
+    && chmod +x /usr/local/bin/ttyd
+
+# Create non-root user
+RUN groupadd -g 1000 tygr && useradd -u 1000 -g 1000 -m -s /bin/bash tygr
+
+# Install Node.js 20
+RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y nodejs \
+    && npm install -g --prefix /usr/local @anthropic-ai/sdk tsx \
+    && apt-get clean
+
+# Copy tools from builder
+COPY --from=tool-builder /go/bin/nuclei /usr/local/bin/
+COPY --from=tool-builder /go/bin/httpx /usr/local/bin/
+COPY --from=tool-builder /go/bin/subfinder /usr/local/bin/
+
+# Set capabilities for tools that need them as non-root
+RUN setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /usr/bin/nmap \
+    && setcap cap_net_raw,cap_net_admin,cap_net_bind_service+eip /usr/local/bin/nuclei
+
+# Set up CisoAI CLI
+RUN mkdir -p /app && chown tygr:tygr /app
+WORKDIR /app
+COPY --chown=tygr:tygr package*.json ./
+COPY --chown=tygr:tygr tsconfig.json ./
+COPY --chown=tygr:tygr cisoai.ts ./
+COPY --chown=tygr:tygr db.ts ./
+COPY --chown=tygr:tygr prisma ./prisma/
+
+# Install dependencies and generate prisma client as cisoai user
+USER tygr
+RUN npm install && npx prisma generate
+
+# Final setup
+WORKDIR /home/tygr
+RUN echo 'alias tygr="npx tsx /app/cisoai.ts"' >> ~/.bashrc
+RUN echo 'echo ""' >> ~/.bashrc
+RUN echo 'echo "🛡️  ████████╗██╗   ██╗ ██████╗ ██████╗ "' >> ~/.bashrc
+RUN echo 'echo "   ╚══██╔══╝╚██╗ ██╔╝██╔════╝ ██╔══██╗"' >> ~/.bashrc
+RUN echo 'echo "      ██║    ╚████╔╝ ██║  ███╗██████╔╝"' >> ~/.bashrc
+RUN echo 'echo "      ██║     ╚██╔╝  ██║   ██║██╔══██╗"' >> ~/.bashrc
+RUN echo 'echo "      ██║      ██║   ╚██████╔╝██║  ██║"' >> ~/.bashrc
+RUN echo 'echo "      ╚═╝      ╚═╝    ╚═════╝ ╚═╝  ╚═╝"' >> ~/.bashrc
+RUN echo 'echo ""' >> ~/.bashrc
+RUN echo 'echo "🔒 Security Intelligence Shell (Ubuntu 22.04)"' >> ~/.bashrc
+RUN echo 'echo "📦 Available tools: nmap, nuclei, httpx, subfinder"' >> ~/.bashrc
+RUN echo 'echo "⚡ Run '\''tygr help'\'' to interact with the platform"' >> ~/.bashrc
+RUN echo 'echo ""' >> ~/.bashrc
+
+EXPOSE 8080
+
+# ttyd provides WebSocket-based terminal with better compatibility
+CMD ["ttyd", "--port", "8080", "--writable", "bash"]
+

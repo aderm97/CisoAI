@@ -1,0 +1,240 @@
+# =============================================================================
+# CisoAI - production stack for a single VPS
+# =============================================================================
+# Run from the server (deploy/remote-deploy.sh does this for you):
+#   docker compose -p cisoai -f deploy/docker-compose.prod.yml --env-file /opt/cisoai/.env up -d
+#
+# Differences from the dev docker-compose.yml:
+#   - Caddy terminates HTTPS on 80/443; nothing else is reachable from outside
+#   - Postgres and Redis are NOT published (dev publishes 5433/6380 publicly)
+#   - API and worker run the compiled JS (the image prunes tsx)
+#   - UI is built with the public URL baked in and runs AUTH_MODE=production
+#   - console-shell (root web terminal) only runs with --profile shell and is
+#     bound to 127.0.0.1 - reach it through an SSH tunnel
+#   - the unused Kali "scanner" container is left out
+# =============================================================================
+
+name: cisoai
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: "postgresql://${POSTGRES_USER:-tygr}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-tygr}?schema=public&connection_limit=20&pool_timeout=10"
+  REDIS_URL: "redis://redis:6379"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env}
+  CORS_ORIGINS: "https://${DOMAIN:?set DOMAIN in .env}"
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  PINECONE_API_KEY: ${PINECONE_API_KEY:-}
+  KIMI_API_KEY: ${KIMI_API_KEY:-}
+  KIMI_BASE_URL: ${KIMI_BASE_URL:-}
+  KIMI_MODEL: ${KIMI_MODEL:-}
+  CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+  CEREBRAS_MODEL: ${CEREBRAS_MODEL:-}
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  # ---------------------------------------------------------------------------
+  # Edge: HTTPS (automatic Let's Encrypt certificates) + routing
+  # ---------------------------------------------------------------------------
+  caddy:
+    <<: *hardening
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - ui
+    deploy:
+      resources:
+        limits: { memory: 256M }
+
+  # ---------------------------------------------------------------------------
+  # Data
+  # ---------------------------------------------------------------------------
+  postgres:
+    <<: *hardening
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tygr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-tygr}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 1G }
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine
+    restart: unless-stopped
+    # BullMQ requires noeviction; AOF keeps queued jobs across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 256M }
+
+  # ---------------------------------------------------------------------------
+  # Application
+  # ---------------------------------------------------------------------------
+  api:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: cisoai-app:latest
+    restart: unless-stopped
+    command: ["node", "dist/src/api/server.js"]
+    environment:
+      <<: *app-env
+      PORT: "3001"
+    volumes:
+      # Workspace orchestration creates per-org containers. This socket is
+      # root-equivalent on the host: keep the API patched and behind auth.
+      - /var/run/docker.sock:/var/run/docker.sock
+    expose:
+      - "3001"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    deploy:
+      resources:
+        limits: { memory: 1536M, cpus: "1.0" }
+
+  worker:
+    <<: *hardening
+    image: cisoai-app:latest
+    pull_policy: never
+    restart: unless-stopped
+    command: ["node", "dist/src/worker/worker.js"]
+    environment:
+      <<: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW   # nmap, ping
+      - NET_ADMIN # raw-socket scans
+    tmpfs:
+      - /tmp:size=500M
+    deploy:
+      resources:
+        limits: { memory: 2G, cpus: "1.0" }
+
+  ui:
+    <<: *hardening
+    build:
+      context: ../cisoai-ui
+      args:
+        # NEXT_PUBLIC_* is baked in at build time; the browser calls the API
+        # on the same origin and Caddy routes /api/* and /ws/* to the backend.
+        NEXT_PUBLIC_API_URL: "https://${DOMAIN}"
+        AUTH_MODE: ${AUTH_MODE:-production}
+    image: cisoai-ui:latest
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      AUTH_SECRET: ${AUTH_SECRET}
+      AUTH_URL: "https://${DOMAIN}"
+      NEXTAUTH_URL: "https://${DOMAIN}"
+      AUTH_TRUST_HOST: "true"
+      AUTH_MODE: ${AUTH_MODE:-production}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      # Server-side calls (login check) go straight to the API container.
+      API_URL: "http://api:3001"
+    expose:
+      - "3000"
+    depends_on:
+      - api
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    deploy:
+      resources:
+        limits: { memory: 512M, cpus: "1.0" }
+
+  # ---------------------------------------------------------------------------
+  # Optional: browser terminal (ttyd, passwordless sudo). Also builds the
+  # cisoai-workspace image the API uses for per-org workspaces.
+  #   start:  docker compose ... --profile shell up -d console-shell
+  #   use:    ssh -L 8888:127.0.0.1:8888 cisoai@<server>  ->  http://localhost:8888
+  # ---------------------------------------------------------------------------
+  console-shell:
+    build:
+      context: ..
+      dockerfile: Dockerfile.shell
+    image: cisoai-workspace:latest
+    profiles: ["shell"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-tygr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-tygr}?schema=public"
+      REDIS_URL: "redis://redis:6379"
+      API_URL: "http://api:3001"
+      NODE_PATH: "/usr/local/lib/node_modules"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      KIMI_API_KEY: ${KIMI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8888:8080"
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    tmpfs:
+      - /tmp
+      - /run
+    volumes:
+      - ../.agent/skills:/app/.agent/skills:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { memory: 1G, cpus: "1.0" }
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

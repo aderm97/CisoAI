@@ -1,0 +1,25 @@
+﻿db.ts(20,26): error TS2351: This expression is not constructable.
+  Type 'typeof import("C:/Users/HomePC/Documents/Tygr-Agent/CisoAI/node_modules/ioredis/built/index")' has no construct signatures.
+db.ts(23,19): error TS7006: Parameter 'times' implicitly has an 'any' type.
+db.ts(27,22): error TS7006: Parameter '_err' implicitly has an 'any' type.
+db.ts(33,20): error TS7006: Parameter 'err' implicitly has an 'any' type.
+db.ts(62,19): error TS2709: Cannot use namespace 'Redis' as a type.
+db.ts(64,24): error TS2351: This expression is not constructable.
+  Type 'typeof import("C:/Users/HomePC/Documents/Tygr-Agent/CisoAI/node_modules/ioredis/built/index")' has no construct signatures.
+db.ts(66,33): error TS7006: Parameter 'chan' implicitly has an 'any' type.
+db.ts(66,39): error TS7006: Parameter 'msg' implicitly has an 'any' type.
+integrations/jira.ts(1,70): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean './types.js'?
+integrations/jira.ts(2,24): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../lib/logger.js'?
+integrations/manager.ts(12,42): error TS2339: Property 'integration' does not exist on type 'PrismaClient<{ log: ("error" | "warn" | "query")[]; }, never, DefaultArgs>'.
+middleware/auth.ts(31,15): error TS2349: This expression is not callable.
+  Type 'typeof import("C:/Users/HomePC/Documents/Tygr-Agent/CisoAI/node_modules/@panva/hkdf/dist/types/index")' has no call signatures.
+middleware/ratelimit.ts(13,19): error TS2351: This expression is not constructable.
+  Type 'typeof import("C:/Users/HomePC/Documents/Tygr-Agent/CisoAI/node_modules/ioredis/built/index")' has no construct signatures.
+routes/assessments.ts(280,79): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'string'.
+routes/dashboard.ts(156,43): error TS2339: Property 'reportConfig' does not exist on type 'PrismaClient<{ log: ("error" | "warn" | "query")[]; }, never, DefaultArgs>'.
+routes/integrations.ts(31,34): error TS2339: Property 'integration' does not exist on type 'PrismaClient<{ log: ("error" | "warn" | "query")[]; }, never, DefaultArgs>'.
+routes/integrations.ts(56,42): error TS2339: Property 'integration' does not exist on type 'PrismaClient<{ log: ("error" | "warn" | "query")[]; }, never, DefaultArgs>'.
+routes/integrations.ts(91,35): error TS2339: Property 'integration' does not exist on type 'PrismaClient<{ log: ("error" | "warn" | "query")[]; }, never, DefaultArgs>'.
+routes/integrations.ts(99,18): error TS2339: Property 'integration' does not exist on type 'PrismaClient<{ log: ("error" | "warn" | "query")[]; }, never, DefaultArgs>'.
+routes/integrations.ts(112,38): error TS2339: Property 'integration' does not exist on type 'PrismaClient<{ log: ("error" | "warn" | "query")[]; }, never, DefaultArgs>'.
+scripts/doctor.ts(3,31): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../db.js'?

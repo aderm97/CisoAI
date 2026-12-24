@@ -1,0 +1,58 @@
+--- Pinecone Debug Start ---
+API Key Present: true
+Checking indexes...
+Indexes Found:
+{
+  "indexes": [
+    {
+      "name": "cisoai-security-knowledge",
+      "dimension": 1024,
+      "metric": "cosine",
+      "host": "cisoai-security-knowledge-pankdt7.svc.aped-4627-b74a.pinecone.io",
+      "deletionProtection": "disabled",
+      "embed": {
+        "model": "llama-text-embed-v2",
+        "metric": "cosine",
+        "dimension": 1024,
+        "vectorType": "dense",
+        "fieldMap": {
+          "text": "text"
+        },
+        "readParameters": {
+          "dimension": 1024,
+          "input_type": "query",
+          "truncate": "END"
+        },
+        "writeParameters": {
+          "dimension": 1024,
+          "input_type": "passage",
+          "truncate": "END"
+        }
+      },
+      "spec": {
+        "serverless": {
+          "cloud": "aws",
+          "region": "us-east-1"
+        }
+      },
+      "status": {
+        "ready": true,
+        "state": "Ready"
+      },
+      "vectorType": "dense"
+    }
+  ]
+}
+Describing stats for index: cisoai-security-knowledge
+Index Stats:
+{
+  "namespaces": {
+    "org-default-org": {
+      "recordCount": 126
+    }
+  },
+  "dimension": 1024,
+  "indexFullness": 0,
+  "totalRecordCount": 126
+}
+--- Pinecone Debug End ---

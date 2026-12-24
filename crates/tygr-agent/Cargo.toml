@@ -1,0 +1,45 @@
+[package]
+name = "tygr-agent"
+description = "Tygr Agent CLI - Offensive security skill execution wrapper for Claude Code"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "tygr"
+path = "src/main.rs"
+
+[dependencies]
+ciso-core.workspace = true
+
+# CLI & TUI
+clap.workspace = true
+ratatui.workspace = true
+crossterm.workspace = true
+
+# Async
+tokio.workspace = true
+
+# Database
+sqlx.workspace = true
+
+# Serialization
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+
+# Utilities
+chrono.workspace = true
+uuid.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+# Additional
+directories = "5.0"  # For ~/.tygr path resolution
+strip-ansi-escapes = "0.2"  # For vim export
+
+[dev-dependencies]
+tempfile = "3.0"
